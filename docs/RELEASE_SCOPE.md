@@ -1,13 +1,13 @@
-# Release scope — 0.2.0
+# 发布范围 · 0.3.0
 
-Manual source snapshot, not a live mirror or operational backup.
+本项目是手动发布的源码副本，不是生产备份，也没有自动维护机制。
 
-Included: nine portable domain modules, ATLAS cooperative storage and crash/ownership recovery, immutable event publication, WEAVE Git transport and change cursors, derived event index, LANTERN lexical/optional semantic retrieval, MORPH baseline and dynamic packet machinery, BEACON loopback Relay/Todo API, sandbox host/turn assembly, synthetic tests and public configuration guidance.
+已纳入：九模块核心、ATLAS 协作存储与不可变事件写入、WEAVE Git 同步及游标、LANTERN 独立检索、MORPH 基线与动态包、BEACON Relay/Todo 本地 API 与中文管理台、独立回合装配、合成测试、本地 MCP 演示及模型驱动示例。
 
-Excluded: personal persona, relationships, private source identifiers and recovery routes, private event history and legacy hash pins, real baseline/calibration values, credentials, production endpoints or paths, live databases, deployment state, private Git history, original operational logs, visual/audio assets, automatic publishing, production scripts and notification/export jobs.
+不纳入：个人关系与人格原文、真实记忆和身份材料、私人来源标识与历史哈希白名单、真实倾向及底模校准值、凭据、生产部署路径、真实数据库、私库历史、私人图像和声音资产、自动发布与生产通知。
 
-Remaining: complete MCP integration and model-provider adapter; selected host adapters; authenticated browser UI; full release-wide integration/runtime tests. Public Relay retains protocol-compatible executor roles; only API and store are shipped, not live consumers. Private historical quarantine values and per-model calibration were replaced with generic/public defaults. No personal calibration or actual private events are required.
+仍待完成：生产级 MCP 权限及宿主接入、完整浏览器管理能力、全量端到端运行测试。保留部分历史技术接口名称以便兼容；公开版本的模型校准默认中性，历史隔离数据不随源码发布。
 
-Apache-2.0 covers original framework code; third-party material retains existing terms. 
+测试情况：已对部分源码执行静态筛查和语法/导入检查，MORPH 部分纯逻辑用例已执行。完整 Node/Python 套件及外部模型连接尚未验证；不得将代码存在或合成测试当作生产验收。
 
-Validation: curated allowlist, sensitive-pattern checks and source review of selected areas. Regression tests are supplied; complete Node/Python suite execution has not been established. The public version is a development snapshot, not a production-equivalence assertion.
+许可证：自有框架代码采用 Apache-2.0；第三方既有许可及署名不因本项目发行许可而改变。

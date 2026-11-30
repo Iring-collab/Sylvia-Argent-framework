@@ -1,6 +1,6 @@
 {
   "name": "argent-framework",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -8,6 +8,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "test": "node --test argent/atlas/test/*.test.mjs argent/beacon/test/*.test.mjs argent/lantern/test/*.test.mjs argent/pulse/test/*.test.mjs argent/silverline/test/*.test.mjs integrations/argent_standalone/*.test.mjs"
+    "test": "node --test argent/atlas/test/*.test.mjs argent/beacon/test/*.test.mjs argent/lantern/test/*.test.mjs argent/pulse/test/*.test.mjs argent/silverline/test/*.test.mjs integrations/argent_standalone/*.test.mjs",
+    "demo": "node integrations/argent_standalone/demo-turn.mjs"
   }
 }

@@ -45,3 +45,6 @@ memory_sync/authorized_redactions.json
 tokens.json
 relay.log
 dead-letter.log
+
+.argent-local-authority
+.argent-host-fixture

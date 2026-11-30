@@ -1,3 +1,3 @@
-# Example privacy policy (synthetic)
+# 示例隐私规则（虚构）
 
-Classify source data as public or protected. Use the minimum necessary authorized input. Internal retrieval and outward disclosure require separate decisions. A trusted host verifies authorization, identity, audience and source evidence outside the model. Unknown or unverified conditions deny protected disclosure. Never include credentials, real identity evidence or private text in public logs, examples or source code.
+区分公开与受保护资料，只读取任务所需的授权内容。内部检索与对外披露分别判断。可信宿主独立核验身份、受众、访问权限及来源；未经核验时拒绝受保护内容披露。不在公开日志、示例或代码中放入真实身份材料、秘密或私人原文。

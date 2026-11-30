@@ -21,6 +21,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import {publicUi} from './relay-public-ui.mjs'
 
 import { isResolvableResponseRef, parseResponseRef, RESPONSE_REF_ALLOWED_FORMS } from './relay-ref.mjs'
 import {
@@ -1008,6 +1009,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`)
   const p = url.pathname
   try {
+    if (req.method === 'GET' && (p === '/' || p === '/ui')) return publicUi(res)
     const identity = identityOf(req)
     const principal = identity?.principal
     if (!identity) return send(res, 401, { error: 'unauthorized' })

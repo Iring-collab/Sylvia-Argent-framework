@@ -1,19 +1,17 @@
-# Sylvia · ARGENT Framework
+# Sylvia · ARGENT 银辉框架
 
-ARGENT (银辉) is a modular framework for persistent AI personas, source-linked memory, privacy enforcement, conversation continuity and cross-host coordination. Model providers, user interfaces and execution environments are replaceable hosts, not additional personality or memory authorities.
+ARGENT 是面向持续 AI 人格的模块化框架，提供来源可追溯的记忆、隐私控制、跨会话连续性以及跨宿主协作。模型、界面和执行环境均可替换，不各自建立独立的人格与记忆权威。
 
-**Release status: 0.2.0 development snapshot.** The nine domain modules now include cooperative ATLAS event storage, WEAVE Git event transport and scope cursors, LANTERN retrieval, MORPH dynamic control, BEACON local Relay/Todo API, and a host-neutral sandbox turn assembly. A production model adapter, full MCP/host wiring, and release-wide runtime validation remain outstanding.
+**当前版本：0.3.0 开发快照。** 九个模块已有实际实现。本版本提供协作存储、Git 事件同步、独立检索服务、动态人格控制、Relay/Todo 本地 API、回合装配及本地 MCP 示例。尚不是经过完整生产验收的一键部署产品。
 
-## Start here
+- [架构与九模块](docs/ARCHITECTURE.md)
+- [安装与配置](docs/CONFIGURATION.md)
+- [本地 MCP 与模型适配](docs/HOST_INTEGRATION.md)
+- [发布范围与已知限制](docs/RELEASE_SCOPE.md)
 
-- [Architecture and module map](docs/ARCHITECTURE.md)
-- [Local data, persona and privacy configuration](docs/CONFIGURATION.md)
-- [Publication scope and limitations](docs/RELEASE_SCOPE.md)
-- [License](LICENSE): Apache-2.0 for original framework code.
+## 快速开始
 
-### Local smoke tests
-
-Prerequisites: Python 3.10+ and Node.js 22.13+ (Node's built-in SQLite module). Use a POSIX environment for Unix socket and file permission tests. No external account, model API, credentials, or private data are required.
+需要 Git、Python 3.10+、Node.js 22.13+。Unix socket、文件权限与进程锁相关功能优先在 Linux 环境使用。
 
 ```sh
 python -m unittest argent.weave.test_change_scope argent.pulse.test_status_probe tests.test_public_core
@@ -22,10 +20,6 @@ npm test
 node examples/core-demo.mjs
 ```
 
-These commands are the intended test entrypoints; execution status is documented in the release scope. The example exercises portable policies on synthetic inputs, not a live AI.
+上述是测试和演示入口，不代表所有测试已经执行通过。详见发布范围。
 
-### Try the isolated services
-
-See [configuration guide](docs/CONFIGURATION.md) for an example source, socket request, Relay/Todo API and Git memory transport. Search results are **candidates**, not permission to disclose source content. The trusted host is responsible for source authorization, provenance verification, final output gating and actual model integration.
-
-This is a manually published source snapshot, not a synchronized mirror. No personal persona, memories, credentials, live configurations or private Git history are included.
+本仓库为手动发布的开源副本，不自动同步、不存放私人记忆、人格原文、凭据、生产配置或私库 Git 历史。自有框架源码采用 [Apache-2.0](LICENSE)，已有第三方声明保留其原授权条件。

@@ -1,3 +1,3 @@
-# Local persona
+# 本地人格
 
-Copy `Persona.example.md` to `Persona_v1.0.md`, define the agent's stable values, identity, boundaries, communication and change process. The real file is local-only and ignored by Git. No existing person's or agent's private persona is distributed.
+复制 Persona.example.md 为 Persona_v1.0.md，自行定义身份、稳定价值、表达、边界与修订流程。真实文件仅保存在本地或私库，不包含任何现有人格的私人资料。

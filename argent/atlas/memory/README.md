@@ -1,3 +1,3 @@
-# Local memory authority
+# 本地记忆权威
 
-This tree is intentionally empty of personal data. Keep events immutable, use new records with source links for corrections, and derive episodes and long/short-term views without overwriting originals. See `memory/memory_record.schema.json` at the repository root. Local data and derived indexes must not be committed to a public repository. Use `examples/synthetic-event.json` for a test.
+此目录不含私人资料。事件保持不可变；纠错追加新记录并保留修订来源；Episodes 与长短期视图为派生内容。事件格式参见根目录 memory/memory_record.schema.json。真实数据、派生索引不能提交公开仓库。可用 examples/synthetic-event.json 进行测试。

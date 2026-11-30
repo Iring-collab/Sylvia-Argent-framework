@@ -1,43 +1,36 @@
-# Configure an independent local instance
+# 安装与配置
 
-Do not put real memories, identity evidence, access tokens, live service credentials or personal persona files in a public repository.
+建议 Linux 或 WSL，Python 3.10+、Node.js 22.13+、Git。以下命令从源码根目录执行。不要将个人资料提交到公开仓库。
 
-## Persona and privacy
+## 人格与隐私
 
-Use the examples in `argent/polaris/assets/persona/` and `argent/aegis/rules/` as writing guides. Copy them to local files named `Persona_v1.0.md` and `Privacy_Fence.md` respectively. Keep these local. The host must select and version the authoritative governance files and verify actual load status. The example policy is guidance; it is not an installed security control.
+在 `argent/polaris/assets/persona/` 参考 `Persona.example.md`，在 `argent/aegis/rules/` 参考 `Privacy_Fence.example.md`。自行定义人格、稳定偏好、变更规则和权限边界；真实文件分别命名为 `Persona_v1.0.md`、`Privacy_Fence.md`，保存在本地或受控私库。示例只提供编写指导，不是安装后自动生效的安全机制。
 
-MORPH starts from explicitly initialized trait definitions with no personal state. A verified, immutable source event is required to update evidence-based tendencies. Configure model-specific prompts and calibration in your host; no private baseline or model profile is shipped.
+MORPH 不附带私人倾向值和底模校准值，使用者须自行建立基线并验证证据。
 
-## Memory and isolated retrieval
-
-The public authority marker selects `argent/atlas/memory/`. Empty event and episode directories are supplied. Write a **synthetic** event locally for the quickstart:
+## LANTERN 独立检索
 
 ```sh
 cp examples/synthetic-event.json argent/atlas/memory/events/synthetic-event.json
 ROOT="$(pwd)"
 RUN="$(mktemp -d)"
 chmod 700 "$RUN"
+echo "$RUN"
 node argent/lantern/adapters/standalone/recall-service.mjs --sandbox \
   --repo-root "$ROOT" --runtime-root "$RUN"
 ```
 
-The runtime directory must be separate from the repository and private. In another terminal, query the local Unix socket (replace the path with the printed temporary directory if necessary):
+另开终端，将路径替换为上一步打印的目录：
 
 ```sh
 printf '%s\n' '{"query":"orchid","limit":5}' | nc -U /path/to/runtime/recall.sock
 ```
 
-Stop the process with Ctrl-C and remove the temporary runtime directory when finished. The index is a derived cache. It is not the authority for the original source; never grant source access based solely on an index hit. The optional semantic artifact and embedding socket must be explicitly configured together inside the isolated fixture roots. The socket is local; do not expose it as an unauthenticated network service.
+索引是派生缓存，不是原始来源。候选必须经宿主授权、回源核验后才能进入模型。可选语义检索需要自行配置向量文件和本地嵌入服务；两个参数须同时提供。不要把本地 socket 暴露为无认证网络接口。
 
-## Host requirements
+## WEAVE 同步
 
-A host supplies verified session and message IDs, authenticated audience/source access, source lineage, model adapter, and independently enforced output permissions. Never accept model-provided authentication claims. BEACON routing describes execution policy, not a standalone permission grant. Do not connect this development snapshot to a live production deployment without the missing integrations.
-
-## Explicit event transport (WEAVE)
-
-The public source repository is not a destination for personal data. Use a separate access-controlled private data repository (or an isolated local bare Git repository for testing). The target must have the same authority-layout marker as your data checkout. The code does not contain any default remote.
-
-From the framework code checkout, with absolute paths to your separate data root and candidate:
+使用独立的受控数据仓库或本地裸 Git 仓库进行试验。数据根与目标仓库的 ATLAS 布局标记必须一致。公开源码仓库不应作为个人资料的同步目的地。
 
 ```sh
 python memory_sync/write_event.py --root "$DATA_ROOT" --candidate "$CANDIDATE"
@@ -46,30 +39,29 @@ python memory_sync/sync.py --root "$DATA_ROOT" --remote "$PRIVATE_REMOTE" --bran
 python memory_sync/incremental_sync.py --root "$DATA_ROOT" --ref HEAD
 ```
 
-The first command publishes a canonical immutable event locally; the second builds a derived index; the third explicitly sends events to the supplied remote. The final command inspects a local Git checkout and plans scope-specific refresh tasks. Use `--ack --completed <scope...>` only after the host performs those tasks. No background service is installed; refresh manually. Keep legacy pins and any authorized-redaction records in a private deployment only. The Git transport supports an explicit watch option for users' own deployments, but this project has no automated publication or sync to the public source repository.
+依次完成本地事件写入、派生索引、显式 Git 传输、增量任务计划。只有宿主实际完成任务后才使用 `--ack --completed` 更新对应游标。无默认远端、无自动安装服务。
 
-## BEACON local API
-
-The Relay/Todo HTTP service listens on loopback only. It uses a separate private directory, creates local credentials on first start, and does not launch a model, script executor, remote export, notification, or browser session.
+## BEACON 本地 API
 
 ```sh
 RELAY_ROOT="$(mktemp -d)"
 chmod 700 "$RELAY_ROOT"
+echo "$RELAY_ROOT"
 ARGENT_RELAY_ROOT="$RELAY_ROOT" RELAY_AUTO_MIGRATE=1 node argent/beacon/adapters/node-host/relay-host.mjs
 ```
 
-The initial schema migration flag is for a new isolated database. In a separate shell set `RELAY_ROOT` to that same directory and read the locally generated `tokens.json` without sharing its contents.
+初次启动生成本地凭据，服务仅监听 127.0.0.1。另开终端设置同一个 RELAY_ROOT，读取本地凭据（不要分享）：
 
 ```sh
 TOKEN="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["gpt-work"])' "$RELAY_ROOT/tokens.json")"
 curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3100/relay/v1/health
 curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"title":"Synthetic task","owner":"gpt","priority":"P2"}' \
+  -d '{"title":"合成测试任务","owner":"gpt","priority":"P2"}' \
   http://127.0.0.1:3100/relay/v1/todo/create
 ```
 
-API routes use the existing `/relay/v1/` protocol. The operator principal has administrative privileges; do not expose its token to agents. Todo read/write principals are separately configurable. Browser UI authentication, voice assets and script execution are deliberately excluded from this distribution; the Todo module retains reusable UI rendering functions. No automatic Git export runs.
+operator 凭据具管理权限；请勿交给普通执行器。当前公开 Relay 不包含生产消费者、语音服务、脚本执行或自动 Git 导出。浏览器访问 http://127.0.0.1:3100/ui 可打开中文管理台，手动输入本地凭据后查看待办、创建任务、发送告知和读取未完成投递；断开后清除页面数据。完整管理能力仍通过 API 提供。
 
-## Sandbox host and model
+## 本地 MCP 和模型
 
-`integrations/argent_standalone/host-bridge.mjs` archives explicitly authorized native messages with immutable source evidence. `turn-runtime.mjs` accepts a trusted host-service object and a model callback. The supplied `turn-runtime.test.mjs` exercises the assembly using a synthetic model and the actual AEGIS output gate; this is not a provider adapter. No private personality baseline is included. The public model-profile module returns neutral behavior until the deployment supplies its own independently verified profile.
+参阅 [宿主接入指南](HOST_INTEGRATION.md)。本地 stdio MCP 需明确选择可信客户端及可访问的独立数据目录；默认不授权读取内容。模型示例仅使用虚构资料，不能替代生产身份认证或私密数据访问控制。

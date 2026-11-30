@@ -1,30 +1,23 @@
-# Architecture
+# ARGENT 架构
 
-The nine first-level modules own distinct domains; an adapter connects a domain to a host or persistence implementation. The public tree is not a copy of a running deployment.
+一级模块各自拥有明确领域职责；适配器连接宿主、持久化及外部服务。公开树不等于任何一个生产实例。
 
-| Module | Domain | Included in this snapshot |
+| 模块 | 领域 | 当前实现 |
 |---|---|---|
-| POLARIS | Persona and governance sources | Governance path resolution, configurable persona placeholder |
-| AEGIS | Authorization and privacy | Host attestation and fail-closed output decision |
-| ATLAS | Canonical memory, provenance and source integrity | Authority layout, immutable event writer, isolated cooperative raw storage, ownership fencing, recovery and host bridge |
-| WEAVE | Change classification and synchronization | Git append-only event transport, change-scope planner and per-scope acknowledgement cursors |
-| LANTERN | Retrieval and resolution | Rank fusion, revision gate, SQLite candidate index, lexical and optional semantic socket service |
-| SILVERLINE | Context continuity | Focus, bounded context composition and peripheral awareness selectors |
-| MORPH | Tendency evolution | Evidence-gated projection, frozen-baseline compiler, dynamic packet and neutral model calibration |
-| PULSE | Diagnostics and stalled progress | Effective revision diagnostics and StallGuard observer |
-| BEACON | Communication and task coordination | Relay HTTP API, SQLite Todo store, routing, ledger replay and response references |
+| POLARIS 北辰 | 人格与治理 | 权威路径解析、人格模板 |
+| AEGIS 守界 | 隐私与授权 | 宿主证明、默认拒绝、输出判定 |
+| ATLAS 星图 | 记忆与证据 | 事件 Schema、不可变写入、协作存储、锁与恢复 |
+| WEAVE 织网 | 同步 | Git 事件传输、变更分类、分域游标 |
+| LANTERN 引灯 | 召回 | 关键词检索、SQLite 索引、语义候选、修订门控 |
+| SILVERLINE 银线 | 连续性 | 会话焦点、预算装配、跨房间感知 |
+| MORPH 演化 | 人格变化 | 证据驱动倾向、基线编译、动态控制包 |
+| PULSE 脉搏 | 运行观察 | 状态诊断、StallGuard |
+| BEACON 信标 | 协作 | Relay API、Todo SQLite、路由、回执与租约 |
 
-The host owns real authorization, model identity and invocation, raw event acquisition, side effects, delivery and actual runtime lifecycle. A candidate is not an authorization, a stored record is not a delivered model input, and a published source snapshot is not a production deployment.
+## 一次模型回合
 
-## Typical turn
+宿主加载版本化人格和隐私规则，核验访问权限，保存原始消息；LANTERN 返回来源候选，SILVERLINE 结合当前会话组织上下文，MORPH 可提供短时倾向控制；宿主调用模型后独立执行输出授权，再记录获准发布的回答。PULSE 观察进度，BEACON 协调任务。WEAVE 负责明确授权的数据同步。
 
-1. The host loads the configured persona and privacy policy.
-2. AEGIS evaluates independently established access and disclosure conditions.
-3. ATLAS stores authorized original events and retains source/revision evidence.
-4. WEAVE classifies source changes for downstream synchronization and indexing.
-5. LANTERN returns source-linked candidates.
-6. SILVERLINE selects bounded context for the current conversation; MORPH may supply evidence-based tendency context.
-7. The host calls a model and applies the independent output gate.
-8. PULSE observes progress, and BEACON coordinates authorized tasks and messages.
+`integrations/argent_standalone/turn-runtime.mjs` 提供隔离回合装配接口。真正的身份核验、来源授权、模型调用、任务执行与回合提交仍由可信宿主承担。检索命中不是披露授权；记录写入不是实际注入；回执不是独立验收。
 
-The sandbox turn assembly in `integrations/argent_standalone/turn-runtime.mjs` connects governance, native messages, retrieval authorization, context composition, optional baseline/packet, model callback and final release gate. Host services remain injected; no live production model provider or complete MCP service is bundled yet.
+公开版本的 MCP 示例是本地合成数据接口，不等同于生产 MCP 全部功能。
