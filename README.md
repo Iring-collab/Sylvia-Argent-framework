@@ -6,6 +6,10 @@ ARGENT 提供九个领域模块，以及一套可复制的实例规则、记忆�
 
 **当前版本：0.4.3 开源源码快照。** 包含从零教程、规则与记忆规范、实例模板、日常操作、双宿主同步演练及人格演化设计。它是参考框架，不是已经完成生产验收的一键部署产品。
 
+[![ARGENT 银辉体系 · 最新框架图](docs/assets/argent-framework-v043.png)](docs/assets/argent-framework-v043.png)
+
+*九模块逻辑架构总览 · 点击查看原图。图示不等于生产部署状态。*
+
 ## 从这里开始
 
 [**中文构筑手册**](docs/CONSTRUCTION_MANUAL.md) · [架构图册（五张图）](docs/ARCHITECTURE_MAPS.md) · [五个典型应用场景](docs/USE_CASES.md)
