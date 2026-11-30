@@ -35,3 +35,13 @@ memory/exports/
 memory/archive/
 memory/identity/
 memory/profiles/
+
+# Local sync/relay state
+.memory-sync/
+memory/merged/
+memory_sync/authorized_redactions.json
+*.db
+*.db-*
+tokens.json
+relay.log
+dead-letter.log

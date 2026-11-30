@@ -1,13 +1,13 @@
-# Initial release scope
+# Release scope — 0.2.0
 
-This is a curated, clean-history development snapshot. It is not an automated mirror and is not an operational backup.
+Manual source snapshot, not a live mirror or operational backup.
 
-Included: portable domain code for nine modules; isolated ATLAS storage, standalone LANTERN retrieval, selected synthetic tests, event schema, configuration examples and a local policy demo.
+Included: nine portable domain modules, ATLAS cooperative storage and crash/ownership recovery, immutable event publication, WEAVE Git transport and change cursors, derived event index, LANTERN lexical/optional semantic retrieval, MORPH baseline and dynamic packet machinery, BEACON loopback Relay/Todo API, sandbox host/turn assembly, synthetic tests and public configuration guidance.
 
-Not included: personal persona, relationship rules, private memory/event history, private identity material, real model baselines, provider credentials, production endpoints, deployment state, private Git history, original operational logs, visual/audio assets, and automatic synchronization with any private repository.
+Excluded: personal persona, relationships, private source identifiers and recovery routes, private event history and legacy hash pins, real baseline/calibration values, credentials, production endpoints or paths, live databases, deployment state, private Git history, original operational logs, visual/audio assets, automatic publishing, production scripts and notification/export jobs.
 
-The full WEAVE transport, BEACON service and UI, complete ATLAS ingest, remaining model calibration logic, MCP integration, host plugins and unified model runtime are not yet distributed. Some compatibility paths and DSH protocol names remain as generic technical interfaces, not live configuration. Deployment-specific historical projection quarantine values were deliberately replaced with an explicit public quarantine marker; callers must enforce their own imported-state quarantine policy.
+Remaining: complete MCP integration and model-provider adapter; selected host adapters; authenticated browser UI; full release-wide integration/runtime tests. Public Relay retains protocol-compatible executor roles; only API and store are shipped, not live consumers. Private historical quarantine values and per-model calibration were replaced with generic/public defaults. No personal calibration or actual private events are required.
 
-Apache-2.0 covers original framework code. Any third-party material that may be added in a later snapshot must retain its existing license and attribution.
+Apache-2.0 covers original framework code; third-party material retains existing terms. 
 
-Validation: the initial publication has a curated source allowlist and static sensitive-pattern screening. The included regression tests are provided for local execution; no successful execution of the complete distributed suite is claimed at publication.
+Validation: curated allowlist, sensitive-pattern checks and source review of selected areas. Regression tests are supplied; complete Node/Python suite execution has not been established. The public version is a development snapshot, not a production-equivalence assertion.
