@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SylviaMemoryRecord",
+  "type": "object",
+  "required": [
+    "record_id",
+    "occurred_at",
+    "recorded_at",
+    "type",
+    "source",
+    "certainty",
+    "status",
+    "content"
+  ],
+  "properties": {
+    "record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "description": "ISO date or time range"
+    },
+    "recorded_at": {
+      "type": "string",
+      "description": "ISO calendar date or ISO 8601 date-time (source bytes preserved)",
+      "anyOf": [
+        {
+          "format": "date"
+        },
+        {
+          "format": "date-time"
+        }
+      ]
+    },
+    "type": {
+      "enum": [
+        "core_persona",
+        "long_term_preference",
+        "relationship",
+        "episode",
+        "task_state",
+        "hypothesis",
+        "decision"
+      ]
+    },
+    "source": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "certainty": {
+      "enum": [
+        "explicit",
+        "supported_inference",
+        "uncertain"
+      ]
+    },
+    "status": {
+      "enum": [
+        "active",
+        "superseded",
+        "archived"
+      ]
+    },
+    "content": {
+      "type": "string",
+      "minLength": 1
+    },
+    "context": {
+      "type": "string"
+    },
+    "related_records": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "supersedes": {
+      "type": "array",
+      "description": "Record IDs this new record explicitly corrects or replaces. The referenced immutable records remain in history.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "revision_history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "date",
+          "change",
+          "reason"
+        ],
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "user_words": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional user quotation; runtime rejects whitespace-only input"
+    },
+    "user_words_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Optional SHA-256 digest anchoring user quotation bytes; source event bytes remain immutable"
+    }
+  },
+  "additionalProperties": false
+}

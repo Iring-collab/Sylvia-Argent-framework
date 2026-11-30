@@ -1,0 +1,10 @@
+import {Worker} from 'node:worker_threads'
+export class SemanticClient {
+ constructor({log,...cfg}={}){this.cfg=cfg;this.log=log??(()=>{});this.timeout=cfg.timeoutMs??800;this.last={enabled:true,state:'building',vectors:0};this.seq=0;this.revCounter=0;this.closed=false}
+ start(){if(this.w)return;const w=new Worker(new URL('./semantic-worker.mjs',import.meta.url),{workerData:this.cfg,resourceLimits:{maxOldGenerationSizeMb:512}});this.w=w;this.docs=null;w.on('message',m=>{const p=this.pending;if(!p||p.id!==m.id)return;clearTimeout(p.timer);this.pending=null;if(m.status)this.last={...m.status,state:'ready'};if(m.error){this.last={...this.last,state:'degraded',lastError:m.error};p.resolve([])}else p.resolve(m.hits??[])});const dead=()=>{if(this.w!==w)return;this.w=null;this.docs=null;this.last={...this.last,state:'degraded',lastError:'worker stopped'};if(this.pending){clearTimeout(this.pending.timer);this.pending.resolve([]);this.pending=null}};w.on('error',dead);w.on('exit',dead);w.unref()}
+ call(m,timeout){if(this.closed||this.pending)return Promise.resolve([]);this.start();return new Promise(resolve=>{const id=++this.seq;const timer=setTimeout(()=>{this.pending=null;this.last={...this.last,state:'degraded',lastError:'timeout'};const w=this.w;this.w=null;this.docs=null;w?.terminate();resolve([])},timeout);this.pending={id,timer,resolve};this.w.postMessage({...m,id})})}
+ _load(){void this.call({op:'load'},5000);return true}
+ async candidates(query,docs,options={}){if(this.pending||this.closed)return [];this.start();const same=this.docs===docs;const rev=same?this.rev:++this.revCounter;this.rev=rev;this.docs=docs;return this.call({op:'search',query,options,rev,...(!same?{docs:docs.map(d=>({id:d.id,ref:d.ref,pk:d.pk,kind:d.kind,status:d.status,effectiveStatus:d.effectiveStatus,date:d.date,type:d.type}))}:{})},this.timeout+250)}
+ status(){return this.last}
+ close(){this.closed=true;const p=this.pending;if(p){clearTimeout(p.timer);p.resolve([]);this.pending=null}this.w?.terminate();this.w=null}
+}

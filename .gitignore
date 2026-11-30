@@ -1,0 +1,37 @@
+# Local runtime and credentials
+.env
+.env.*
+!.env.example
+.runtime/
+runtime/
+*.sqlite
+*.sqlite-*
+*.sock
+*.pem
+*.key
+*.pyc
+__pycache__/
+node_modules/
+.venv/
+
+# Local private data: never publish
+argent/atlas/memory/*
+!argent/atlas/memory/README.md
+!argent/atlas/memory/events/
+!argent/atlas/memory/episodes/
+argent/atlas/memory/events/*
+!argent/atlas/memory/events/.gitkeep
+argent/atlas/memory/episodes/*
+!argent/atlas/memory/episodes/.gitkeep
+argent/polaris/assets/persona/*
+!argent/polaris/assets/persona/README.md
+!argent/polaris/assets/persona/Persona.example.md
+argent/aegis/rules/*
+!argent/aegis/rules/README.md
+!argent/aegis/rules/Privacy_Fence.example.md
+personal_memories/
+private_memories/
+memory/exports/
+memory/archive/
+memory/identity/
+memory/profiles/
