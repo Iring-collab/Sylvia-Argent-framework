@@ -48,3 +48,9 @@ dead-letter.log
 
 .argent-local-authority
 .argent-host-fixture
+
+# 自行配置的运行资料
+argent/polaris/core/asset-manifest.local.json
+argent/lantern/owner-config.local.json
+argent/morph/model-profiles.local.json
+argent/beacon/script-registry.local.json

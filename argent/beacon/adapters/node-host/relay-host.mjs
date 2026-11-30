@@ -519,7 +519,20 @@ function outstanding(identity, limit, offset, state = null) {
     WHERE ${where}
     ORDER BY m.created_at_server ASC, d.message_id ASC
     LIMIT ? OFFSET ?`).all(...params, limit, offset)
-  return { messages: rows, total, limit, offset, server_time: nowIso(), readonly: true }
+  // 被 scope 隔离的待认领投递仅显示数量与 ID，不授予执行权限或正文访问。
+  let hidden_by_scope = []
+  if (executor !== 'prod') {
+    const specs = executor === 'headless'
+      ? [{ name: 'production', cond: "d.scope = 'production'" }]
+      : [{ name: 'production', cond: "d.scope = 'production'" },
+         { name: 'headless', cond: "d.scope = 'headless'" }]
+    hidden_by_scope = specs.map(({name,cond}) => {
+      const hit = db.prepare(`SELECT d.message_id AS id FROM delivery d WHERE d.recipient = ? AND d.state IN ('pending','retry') AND ${cond} ORDER BY d.message_id`).all(principal)
+      return {scope:name,count:hit.length,ids:hit.map(r=>r.id)}
+    }).filter(g=>g.count>0)
+  }
+  return { messages: rows, total, limit, offset, server_time: nowIso(), readonly: true,
+           hidden_by_scope, hidden_total: hidden_by_scope.reduce((n,g)=>n+g.count,0) }
 }
 
 // 2026-11-21：形态白名单只保证「长得能回查」。这里补引用完整性（GPT 16:33 回执第 3 点）：

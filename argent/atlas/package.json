@@ -1,0 +1,30 @@
+{
+  "name": "@argent/atlas-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ARGENT ATLAS 来源追溯与协作存储",
+  "exports": {
+    "./raw-provenance": "./core/raw-provenance.js",
+    "./legacy-collision-audit": "./core/legacy-collision-audit.js",
+    "./legacy-source-view": "./core/legacy-source-view.js",
+    "./authorized-source-view": "./adapters/authorized-source-view.js",
+    "./isolated-raw-store": "./adapters/node-fs/isolated-raw-store.js",
+    "./locked-isolated-raw-store": "./adapters/node-fs/locked-isolated-raw-store.js",
+    "./locked-writer-only": "./adapters/node-fs/locked-writer-only.js",
+    "./b4/session-path": "./adapters/node-fs/b4/session-path.js",
+    "./b4/dual-read": "./adapters/node-fs/b4/dual-read.js",
+    "./b4/quarantine": "./adapters/node-fs/b4/quarantine.js",
+    "./b4/ownership": "./adapters/node-fs/b4/ownership.js",
+    "./b4/session-lock": "./adapters/node-fs/b4/session-lock.js",
+    "./b4/cooperative-writer": "./adapters/node-fs/b4/cooperative-writer.js",
+    "./b4/cooperative-store": "./adapters/node-fs/b4/cooperative-store.js",
+    "./b4/qq-harvest": "./adapters/node-fs/b4/qq-harvest.js",
+    "./b4/process-identity": "./adapters/node-fs/b4/process-identity.js",
+    "./b4/auto-recovery": "./adapters/node-fs/b4/auto-recovery.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "Apache-2.0"
+}

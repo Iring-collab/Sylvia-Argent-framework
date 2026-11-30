@@ -86,12 +86,12 @@ function renderActions(signalIds, limit = PACKET_LIMITS.actions, message = '') {
  * 编译一轮控制包。纯函数：同输入同输出，不读外部状态、不写任何东西。
  * @returns {{ok:true,text:string,chars:number,signals:string[]}|{ok:false,reason:string}}
  */
-export function compilePacket({ message, modelKey, modelVerified = false } = {}) {
+export function compilePacket({ message, modelKey, modelVerified = false, modelProfiles = [] } = {}) {
   const signalIds = detectSignals(message)
   if (signalIds.length === 0) return { ok: false, reason: 'no_signal' }
   // Only attested current-route model ID may select a profile.
   // Unknown or unverified IDs use exactly the generic 1.1 path.
-  const profile = resolveModelProfile(modelKey, { verified: modelVerified })
+  const profile = resolveModelProfile(modelKey, { verified: modelVerified, profiles: modelProfiles })
   const nudges = weightedNudges(signalIds, modelNudges(profile, signalIds))
   const cue = modelCue(profile, signalIds)
 

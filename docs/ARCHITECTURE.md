@@ -4,15 +4,15 @@
 
 | 模块 | 领域 | 当前实现 |
 |---|---|---|
-| POLARIS 北辰 | 人格与治理 | 权威路径解析、人格模板 |
-| AEGIS 守界 | 隐私与授权 | 宿主证明、默认拒绝、输出判定 |
-| ATLAS 星图 | 记忆与证据 | 事件 Schema、不可变写入、协作存储、锁与恢复 |
-| WEAVE 织网 | 同步 | Git 事件传输、变更分类、分域游标 |
-| LANTERN 引灯 | 召回 | 关键词检索、SQLite 索引、语义候选、修订门控 |
-| SILVERLINE 银线 | 连续性 | 会话焦点、预算装配、跨房间感知 |
-| MORPH 演化 | 人格变化 | 证据驱动倾向、基线编译、动态控制包 |
-| PULSE 脉搏 | 运行观察 | 状态诊断、StallGuard |
-| BEACON 信标 | 协作 | Relay API、Todo SQLite、路由、回执与租约 |
+| [POLARIS 北辰](../argent/polaris/README.md) | 人格与治理 | Python/Node 权威路径解析、资产清单及人格模板 |
+| [AEGIS 守界](../argent/aegis/README.md) | 隐私与授权 | 宿主证明、默认拒绝、输出判定 |
+| [ATLAS 星图](../argent/atlas/README.md) | 记忆与证据 | 事件 Schema、不可变写入、协作存储、锁与恢复、来源追踪、抽取评估、采集映射 |
+| [WEAVE 织网](../argent/weave/README.md) | 同步 | Git 事件传输、变更分类、分域游标 |
+| [LANTERN 引灯](../argent/lantern/README.md) | 召回 | 关键词检索、SQLite 索引、语义候选、修订与覆盖门控、召回评估、独立所有者入口 |
+| [SILVERLINE 银线](../argent/silverline/README.md) | 连续性 | 会话焦点、预算装配、跨房间感知、回合阶段与持久化 |
+| [MORPH 演化](../argent/morph/README.md) | 人格变化 | 证据驱动倾向、基线编译、动态控制包、底模策略选择及独立反思协议 |
+| [PULSE 脉搏](../argent/pulse/README.md) | 运行观察 | 状态诊断、StallGuard |
+| [BEACON 信标](../argent/beacon/README.md) | 协作 | Relay API、Todo SQLite、路由、回执与租约、人工交接及脚本登记参考 |
 
 ## 一次模型回合
 

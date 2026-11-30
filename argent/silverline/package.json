@@ -1,0 +1,20 @@
+{
+  "name": "@argent/silverline-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ARGENT SILVERLINE 回合连续性与状态持久化",
+  "exports": {
+    "./turnstate": "./adapters/node-fs/turnstate.js",
+    "./locked-turnstate": "./adapters/node-fs/locked-turnstate.js",
+    "./turn-phases": "./core/turn-phases.js",
+    "./context-admission": "./core/context-admission.mjs",
+    "./peripheral-awareness": "./core/peripheral-awareness.mjs",
+    "./conversation-focus": "./core/conversation-focus.mjs",
+    "./context-v163": "./core/context-v163.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "Apache-2.0"
+}

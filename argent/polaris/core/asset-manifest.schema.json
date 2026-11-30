@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ARGENT POLARIS Asset Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schema_version",
+    "module",
+    "assets"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "./asset-manifest.schema.json"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "module": {
+      "type": "string",
+      "const": "POLARIS"
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    }
+  },
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "path",
+        "kind",
+        "authority",
+        "role",
+        "source_of_truth"
+      ],
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]+$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authority": {
+          "type": "string",
+          "enum": [
+            "canonical",
+            "operational_projection",
+            "canonical_visual_reference",
+            "curated_resource",
+            "non_authoritative"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_of_truth": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
