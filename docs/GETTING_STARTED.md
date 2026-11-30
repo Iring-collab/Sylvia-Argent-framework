@@ -92,3 +92,7 @@ ARGENT_TRUSTED_PRIVATE=1 python "$CODE_ROOT/memory_sync/recall_v2.py" --root "$D
 - 想研究人格演化：为 MORPH 定义本地倾向基线，使用可核验的证据，不从普通情绪或建议自动改变人格。
 
 更多入口见 [架构](ARCHITECTURE.md) 和 [安装与配置](CONFIGURATION.md)。你可以只采用部分模块，不必复制任何特定个人的身份或运行环境。
+
+## 接入后每天怎么用
+
+使用 [客户端指令模板](../examples/client-instructions.md) 与 [日常操作手册](OPERATOR_PLAYBOOK.md) 维护实例，按 [文件编制契约](FILE_CONTRACT.md) 管理版本和工作视图。两端接续可先运行 `bash examples/run-two-hosts.sh`，见 [多宿主接续](MULTI_HOST.md)。遇到问题先查 [故障排查](TROUBLESHOOTING.md)。人格倾向演化可后续按 [MORPH 六层设计](PERSONALITY_EVOLUTION.md) 接入。

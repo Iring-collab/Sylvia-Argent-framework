@@ -29,7 +29,7 @@ python integrations/local_mcp/init_demo.py /tmp/argent-demo-authority
 }
 ```
 
-`--allow-content` 明确授权该客户端读取所选目录中的资料。不要将其交给不受信任的客户端，也不要将真实资料放进公开仓库。MCP 客户端可能把工具结果传给模型；这不是对外披露授权。默认不开放内容读取，不提供任意文件访问、写入或远程 HTTP 服务。源文件、路径与哈希在本地重新读取。若目录中有异常源，检索停止并报告错误。
+`--allow-content` 明确授权该客户端读取所选目录中的资料。不要将其交给不受信任的客户端，也不要将真实资料放进公开仓库。MCP 客户端可能把工具结果传给模型；这不是对外披露授权。默认不开放内容读取，不提供任意文件访问、写入或远程 HTTP 服务。当前 persona_read 仅支持三个固定治理文档路径（Persona_v1.0.md、Privacy_Fence.md、Interim_Directives.md），不解析实例 AGENTS 的版本指针，也不读取长短期视图；版本升级和完整冷启动需要文件客户端或使用者自己的适配。源文件、路径与哈希在本地重新读取。若目录中有异常源，检索停止并报告错误。
 
 试验顺序：先调用 memory_status，再以“兰花”查询 memory_search，最后用返回的 reference 调用 memory_resolve。
 

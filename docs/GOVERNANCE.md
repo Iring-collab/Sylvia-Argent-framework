@@ -42,3 +42,5 @@ AEGIS 的 core/policy_runtime.py 接受可信宿主建立的 HostAttestation。�
 ## 5. 创建实例
 
 examples/starter/ 已包含一份虚构实例的完整规则文件骨架。使用者复制后编写自己的正式人格和隐私规则，不需获得任何现有人格的私人原文。详细操作见 [从零开始](GETTING_STARTED.md)；记忆不写入 Persona 的基本原则见 [记忆体系](MEMORY_SYSTEM.md)。
+
+日常规则变更实例及失败处置见 [日常操作手册](OPERATOR_PLAYBOOK.md)；统一文件契约见 [文件与组件编制](FILE_CONTRACT.md)。

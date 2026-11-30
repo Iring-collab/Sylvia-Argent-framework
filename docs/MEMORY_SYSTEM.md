@@ -67,3 +67,5 @@ memory_sync/recall_v2.py 是指针检索示例；memory_sync/recall.py 是本地
 ## 6. 实例
 
 [从零开始](GETTING_STARTED.md) 使用虚构的会议改期事件，演示保存、查找、明确更正、保留旧件和跨房间重新读取。模板示例并非真实历史。
+
+进一步操作：[日常主动记忆与回忆](OPERATOR_PLAYBOOK.md) · [双宿主同步](MULTI_HOST.md) · [文件编制契约](FILE_CONTRACT.md)。
