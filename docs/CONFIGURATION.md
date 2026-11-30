@@ -1,18 +1,20 @@
 # 安装与配置
 
-建议 Linux 或 WSL，Python 3.10+、Node.js 22.13+、Git。以下命令从源码根目录执行。不要将个人资料提交到公开仓库。
+建议 Linux 或 WSL，Python 3.10+、Node.js 22.13+、Git。以下命令从源码根目录执行。初次使用请先按 [从零开始](GETTING_STARTED.md) 体验记忆演练并创建独立数据根。不要将个人资料提交到公开仓库。
 
 ## 人格与隐私
 
-在 `argent/polaris/assets/persona/` 参考 `Persona.example.md`，在 `argent/aegis/rules/` 参考 `Privacy_Fence.example.md`。自行定义人格、稳定偏好、变更规则和权限边界；真实文件分别命名为 `Persona_v1.0.md`、`Privacy_Fence.md`，保存在本地或受控私库。示例只提供编写指导，不是安装后自动生效的安全机制。
+直接复制 examples/starter/ 到新建的独立受控数据根，再依其 AGENTS 导航修改正式人格、隐私、临时规则及记忆规范。详见 [规则体系](GOVERNANCE.md)。示例只提供编写指导，不是安装后自动生效的安全机制。
 
 MORPH 不附带私人倾向值和底模校准值，使用者须自行建立基线并验证证据。
 
 ## LANTERN 独立检索
 
 ```sh
-cp examples/synthetic-event.json argent/atlas/memory/events/synthetic-event.json
-ROOT="$(pwd)"
+ROOT="$(mktemp -d)"
+chmod 700 "$ROOT"
+cp -R examples/starter/. "$ROOT/"
+python memory_sync/write_event.py --root "$ROOT" --candidate examples/synthetic-event.json
 RUN="$(mktemp -d)"
 chmod 700 "$RUN"
 echo "$RUN"

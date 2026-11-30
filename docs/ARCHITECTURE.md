@@ -14,6 +14,10 @@
 | [PULSE 脉搏](../argent/pulse/README.md) | 运行观察 | 状态诊断、StallGuard |
 | [BEACON 信标](../argent/beacon/README.md) | 协作 | Relay API、Todo SQLite、路由、回执与租约、人工交接及脚本登记参考 |
 
+## 规则和记忆如何组织
+
+九模块是能力边界；规则与记忆是跨模块共享的逻辑权威。实例 AGENTS 导航正式 Persona、Privacy_Fence、Interim_Directives 和 memory/README；事件不可变，Episodes、长短期及工作视图按来源派生。实际接入须明确代码根、数据根与运行根。[规则体系](GOVERNANCE.md) · [记忆体系](MEMORY_SYSTEM.md) · [从零开始](GETTING_STARTED.md)。
+
 ## 一次模型回合
 
 宿主加载版本化人格和隐私规则，核验访问权限，保存原始消息；LANTERN 返回来源候选，SILVERLINE 结合当前会话组织上下文，MORPH 可提供短时倾向控制；宿主调用模型后独立执行输出授权，再记录获准发布的回答。PULSE 观察进度，BEACON 协调任务。WEAVE 负责明确授权的数据同步。

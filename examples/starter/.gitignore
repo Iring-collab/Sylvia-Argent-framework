@@ -1,0 +1,14 @@
+# 实例为独立受控数据根，不是公开源码库。
+memory/merged/
+.memory-sync/
+.runtime/
+*.sqlite*
+*.sock
+.env
+.env.*
+*.pem
+*.key
+tokens.json
+# 原始档和本地配置需另行决定受控保全方式
+memory/archive/
+argent/morph/model_profiles/

@@ -1,5 +1,7 @@
 # 宿主接入指南
 
+在已有客户端上建立持续人格前，先按照 [从零开始](GETTING_STARTED.md) 创建独立数据根。自研宿主可参考 [宿主装配蓝图](INTEGRATION_BLUEPRINT.md)。MCP 示例的 --root 也可指向已创建的 starter 实例。
+
 ## 1. 本地 MCP（stdio）
 
 本地 MCP 使用 Python MCP SDK，提供 `memory_status`、`persona_read`、`memory_search`、`memory_resolve` 四个工具。使用与 ATLAS 一致的事件目录及 POLARIS/AEGIS 治理路径；不建立第二个记忆权威，也不复制任何私库数据。轻量检索仅供小规模演示，正式大规模召回应接 LANTERN。

@@ -1,0 +1,16 @@
+{
+  "record_id": "demo-meeting-v2",
+  "occurred_at": "2026-01-06T10:00:00+08:00",
+  "recorded_at": "2026-01-06T10:01:00+08:00",
+  "type": "decision",
+  "source": [
+    "memory/archive/demo-conversation.md#message-002"
+  ],
+  "certainty": "explicit",
+  "status": "active",
+  "content": "虚构项目演示改至2026年1月12日周一下午两点，原周五安排取消。",
+  "supersedes": [
+    "demo-meeting-v1"
+  ],
+  "context": "使用者明确更正原安排。"
+}
