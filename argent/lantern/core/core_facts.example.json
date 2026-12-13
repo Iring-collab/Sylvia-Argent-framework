@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "facts": [
+    {
+      "id": "cf-arch-authority",
+      "fact": "Single logical memory authority resides in immutable ATLAS events; local indexes are rebuildable caches.",
+      "source_ref": "docs/MEMORY_SYSTEM.md",
+      "scope": "shared_non_sensitive",
+      "confidence": 0.99,
+      "recorded_at": "2026-12-01"
+    },
+    {
+      "id": "cf-owner-pref-example",
+      "fact": "Synthetic owner preference example restricted to verified private sessions.",
+      "source_ref": "events:demo-pref-001",
+      "scope": "private_owner",
+      "confidence": 0.95,
+      "recorded_at": "2026-12-01"
+    }
+  ]
+}

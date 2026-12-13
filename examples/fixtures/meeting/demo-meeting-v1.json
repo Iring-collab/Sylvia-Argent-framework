@@ -1,0 +1,12 @@
+{
+  "record_id": "demo-meeting-v1",
+  "occurred_at": "2026-01-05T09:00:00+08:00",
+  "recorded_at": "2026-01-05T09:01:00+08:00",
+  "type": "decision",
+  "source": [
+    "memory/archive/demo-conversation.md#message-001"
+  ],
+  "certainty": "explicit",
+  "status": "active",
+  "content": "虚构项目演示定于2026年1月9日周五下午两点。"
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "./asset-manifest.schema.json",
+  "schema_version": 1,
+  "module": "POLARIS",
+  "assets": [
+    {
+      "asset_id": "persona.primary",
+      "path": "argent/polaris/assets/persona/Persona.example.md",
+      "kind": "persona_template",
+      "authority": "non_authoritative",
+      "role": "example_only_replace_with_local_persona",
+      "source_of_truth": false
+    },
+    {
+      "asset_id": "persona.asset_guide",
+      "path": "argent/polaris/assets/persona/README.md",
+      "kind": "reference_collection",
+      "authority": "non_authoritative",
+      "role": "local_asset_configuration_guide",
+      "source_of_truth": false
+    }
+  ]
+}

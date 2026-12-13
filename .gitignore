@@ -1,0 +1,30 @@
+# Python & Node caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+
+# Rust build artifacts (optional always-on-intent native engine)
+target/
+argent/volition/extensions/always-on-intent/bin/
+
+# Local runtime, private authority & temporary data
+.runtime/
+.memory-sync/
+argent-data/
+private_memories/
+owner_memories/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.sock
+*.pid
+*.lock
+.env
+*.local.json

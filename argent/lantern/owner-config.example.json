@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "ownerMode": "standalone",
+  "repoRoot": "/absolute/path/to/your-authority",
+  "dataRoot": "/absolute/path/to/your-runtime",
+  "includeLongTerm": true,
+  "includeShortTerm": true,
+  "searchPersonalCollection": false,
+  "personalCollectionPath": "personal_memories",
+  "recallSkipRefs": [],
+  "recallTopK": 8,
+  "semanticEnabled": false,
+  "expectedDbPath": "/absolute/path/to/existing/index.sqlite",
+  "socketPath": "/absolute/path/to/your-runtime/recall.sock",
+  "refreshMs": 30000
+}

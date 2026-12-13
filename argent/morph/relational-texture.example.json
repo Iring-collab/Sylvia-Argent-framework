@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "note": "Read-only qualitative aesthetic & interaction preferences (zero numeric affinity score).",
+  "entries": [
+    {
+      "id": "tex-concise-engineering",
+      "category": "communication_preference",
+      "audience_scope": "public_safe",
+      "statement": "Prefers direct, evidence-backed engineering conclusions without boilerplate filler.",
+      "source_ref": "events:demo-style-001"
+    }
+  ]
+}

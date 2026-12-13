@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "ownerMode": "standalone",
+  "repoRoot": "/path/to/argent-instance/repo",
+  "dataRoot": "/path/to/argent-instance/argent-data",
+  "includeLongTerm": true,
+  "includeShortTerm": true,
+  "searchPersonalCollection": false,
+  "personalCollectionPath": "iring_memories",
+  "recallSkipRefs": [
+    "memory/episodes/2026-11-02-dsh-first-night-full-record.md"
+  ],
+  "recallTopK": 6,
+  "expectedDbPath": "/path/to/argent-instance/argent-data/recall-index/4e897625ccc3c05039ac26e22fc65218430d005e69b3a0507ee8fbbcbba1a2e9.sqlite",
+  "socketPath": "/run/argent-recall/recall.sock",
+  "refreshMs": 60000,
+  "semanticEnabled": true,
+  "semanticArtifactPath": "/path/to/argent-instance/repo/memory/merged/semantic_recall.json",
+  "semanticSocketPath": "/run/argent-embedding/sock",
+  "semanticTimeoutMs": 2000,
+  "semanticThreshold": 0.55
+}

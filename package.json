@@ -1,0 +1,15 @@
+{
+  "name": "argent-framework",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "registry:check": "node tools/check-argent-registry.mjs",
+    "test": "node tools/check-argent-registry.mjs && node --test argent/aegis/test/*.test.mjs argent/atlas/test/*.test.mjs argent/beacon/test/*.test.mjs argent/lantern/test/*.test.mjs argent/lantern/extensions/dejavu/test/*.test.mjs argent/lantern/extensions/echo-hmm/test/*.test.mjs argent/morph/test/*.test.mjs argent/pulse/test/*.test.mjs argent/silverline/test/*.test.mjs argent/volition/test/*.test.mjs integrations/argent_standalone/*.test.mjs",
+    "demo": "node integrations/argent_standalone/demo-turn.mjs"
+  }
+}

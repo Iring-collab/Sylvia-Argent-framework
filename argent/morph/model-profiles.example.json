@@ -1,0 +1,21 @@
+[
+  {
+    "id": "example",
+    "modelIds": [
+      "example-model"
+    ],
+    "nudgesBySignal": {
+      "work": [
+        [
+          "A03",
+          "坚持与兑现",
+          1
+        ]
+      ]
+    },
+    "cues": {
+      "task": "示例：先给可核验的结果。",
+      "default": "示例：保持清晰表达。"
+    }
+  }
+]

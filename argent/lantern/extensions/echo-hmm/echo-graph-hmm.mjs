@@ -1,0 +1,1974 @@
+/**
+ * ECHO 图记忆会话级临时权重引擎（HMM 隐状态驻留/转移 + 激活扩散 + Top-1 专注主动推送）。
+ *
+ * 设计原则：
+ *   1. 纯内存会话态、零污染持久化：observeTurn 仅对 meta.sqlite / echo-graph.db 做只读 SELECT，
+ *      所有临时权重驻留内存 Map；更换话题或会话空闲后自动衰减清理回收。
+ *   2. 话题连贯度评估（HMM 隐状态驻留 vs 转移）：
+ *      同时评估词项重叠度（Jaccard + Overlap 混合）与活跃子图重合率，避免同链网跨词误判切换，
+ *      而在真实切换话题时立即乘以 shiftReclaimFactor 并清理低于 evictFloor 的旧话题节点。
+ *   3. 阈值触发 + Top-1 专注推送 + 冷却保护：
+ *      累积临时权重达到 pushThreshold 后，每轮严格只推送 1 条最强相关记忆（非数组轰炸），
+ *      并附带从最早种子到目标节点的完整可追溯推理链（reasoningTrace）与门牌原文片段。
+ *   4. 采纳记分隔离：仅在 acknowledgePush 被显式调用时，才对 echo-graph.db 执行 gn.calls + 1，
+ *      消除「召回即加权」的正反馈污染。
+ */
+
+import {
+  GRAPH_WEIGHTS,
+  GRAPH_EDGE_WEIGHTS,
+  MO_GRAPH_SID,
+  decodeEdgeTarget,
+  formatNodePtr,
+  timeScore,
+  callScore,
+  inspectGraphHealth,
+  ackGraphCalls,
+  recordGraphNoiseDamping,
+  readGraphDampingMap,
+  reinforceGraphEdges,
+} from './echo-graph.mjs';
+import { extractStrongEntities } from './echo-graph-builder.mjs';
+import { parsePtr } from './support/ptr.mjs';
+
+export const DEFAULT_HMM_CONFIG = Object.freeze({
+  topicShiftThreshold: 0.14,
+  stayDecay: 0.82,
+  shiftReclaimFactor: 0.12,
+  staleFastDecay: 0.45,
+  evictFloor: 0.06,
+  seedBoost: 0.36,
+  hopDecay: 0.52,
+  maxHops: 2,
+  hopLimit: 240,
+  seedLimitPerTerm: 12,
+  maxTermsPerTurn: 8,
+  maxSpreadPerTurn: 0.36,
+  maxTurnDelta: 0.56,
+  maxWeight: 1.5,
+  pushThreshold: 0.72,
+  minTurnsForPush: 2,
+  cooldownTurns: 4,
+  milestoneDeltaThreshold: 0.22,
+  chainSwitchMargin: 0.08,
+  topCandidatesLimit: 5,
+  maxSessions: 64,
+  maxNodesPerSession: 256,
+  maxTopicTerms: 36,
+  maxTraceEntries: 16,
+  maxPushHistory: 12,
+  maxDeliveryHistory: 20,
+  idleTtlMs: 30 * 60 * 1000,
+  snippetMaxChars: 320,
+  halfLifeDays: 180,
+});
+
+// 轻量中文功能词/会话寒暄停用词（过滤高频无信息 bigram）
+const ZH_STOPWORDS = new Set([
+  '我们', '你们', '他们', '她们', '它们', '这个', '那个', '这些', '那些',
+  '什么', '怎么', '怎样', '为何', '为啥', '可以', '不能', '能够', '应该',
+  '已经', '正在', '一下', '一些', '一个', '一样', '一直', '一起', '一般',
+  '因为', '所以', '但是', '不过', '如果', '然后', '接着', '现在', '目前',
+  '今天', '明天', '昨天', '刚才', '这里', '那里', '哪里', '需要', '想要',
+  '知道', '觉得', '认为', '看看', '看下', '帮我', '请问', '麻烦', '问题',
+  '时候', '地方', '东西', '事情', '就是', '还是', '或者', '不是', '没有',
+  '非常', '比较', '稍微', '继续', '开始', '进行', '关于', '通过', '使用',
+  '还有', '好的', '谢谢', '你好', '您好', '话题', '换个', '聊聊', '说说',
+  '讲讲', '顺便', '顺带', '问下', '问一', '一下', '怎么', '如何', '是否',
+  '能否', '有没有', '为什么', '怎么样',
+]);
+
+const EN_STOPWORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'from', 'have', 'not', 'are',
+  'was', 'were', 'will', 'can', 'could', 'should', 'would', 'about', 'into',
+  'then', 'than', 'what', 'when', 'where', 'which', 'how', 'why', 'please',
+  'help', 'make', 'need', 'want', 'just', 'also', 'some', 'more', 'only',
+  'very', 'here', 'there', 'they', 'them', 'your', 'our', 'their', 'been',
+  'being', 'does', 'did', 'has', 'had', 'but', 'all', 'any', 'out', 'off',
+  'over', 'under', 'again', 'let', 'lets', 'talk', 'topic', 'switch',
+]);
+
+// 句法虚词分隔符：切开无实义连接字，避免拼出跨词噪声 bigram（保留实义单字如 内/外/上/下/中/高/低）
+const ZH_PARTICLE_SPLIT_RE = /[的了着过吗呢吧啊呀哦嘛啦么把被给让是在有也都就又很太这那我你他她它们和与及或跟]+/g;
+const CJK_RUN_RE = /[\u3400-\u4dbf\u4e00-\u9fff]+/g;
+const ASCII_TOKEN_RE = /[A-Za-z][A-Za-z0-9_-]{1,31}/g;
+
+function round4(n) {
+  return Math.round((Number(n) || 0) * 10000) / 10000;
+}
+
+function round6(n) {
+  return Math.round((Number(n) || 0) * 1000000) / 1000000;
+}
+
+function clampEdgeWeight(w) {
+  const n = Number(w);
+  if (!Number.isFinite(n) || n <= 0) return 0.5;
+  return Math.min(2.0, Math.max(0.1, n));
+}
+
+function nodeKeyOf(sid, nodeId) {
+  return sid + '\u0000' + nodeId;
+}
+
+function makePtrFor(ns, nodeId, session, seq) {
+  return formatNodePtr(ns, nodeId, session, seq);
+}
+
+/**
+ * 轻量高频词项提取器（< 1ms）：
+ * - 提取英文/技术标识符（如 rust / lru / gsas-ii）；
+ * - 对中文连续实词片段提取 2-gram，并优先排列「不重叠主干 2-gram」以便有限 FTS 预算覆盖整句；
+ * - 去除停用词与重复项。
+ */
+import {
+  stripFunctionPhrases,
+  isChitChatOrInjection,
+  isSecondHopBounceBack,
+  isTopicShiftedV2,
+} from './lantern-pulse-denoise.mjs';
+
+export function extractTopicTerms(text, opts = {}) {
+  const rawInput = String(text == null ? '' : text).slice(0, 2000).trim();
+  if (!rawInput || isChitChatOrInjection(rawInput)) return [];
+  const raw = stripFunctionPhrases(rawInput);
+  if (!raw) return [];
+  const maxTerms = Number.isFinite(Number(opts.maxTerms)) && Number(opts.maxTerms) > 0
+    ? Math.floor(Number(opts.maxTerms))
+    : 64;
+
+  const primary = [];
+  const secondary = [];
+  const seen = new Set();
+
+  const pushUnique = (target, term) => {
+    if (!term || seen.has(term)) return;
+    seen.add(term);
+    target.push(term);
+  };
+
+  // 1. 英文与技术标识符（通常区分度最高，置入主干序列）
+  ASCII_TOKEN_RE.lastIndex = 0;
+  let am;
+  while ((am = ASCII_TOKEN_RE.exec(raw)) !== null) {
+    const tok = am[0].toLowerCase().replace(/^[-_]+|[-_]+$/g, '');
+    if (tok.length < 2 || EN_STOPWORDS.has(tok) || /^\d+$/.test(tok)) continue;
+    pushUnique(primary, tok);
+  }
+
+  // 2. 中文片段按虚词切块 → 先采主干（步长 2 的不重叠 bigram + 尾 bigram），再补重叠 bigram
+  CJK_RUN_RE.lastIndex = 0;
+  let cm;
+  while ((cm = CJK_RUN_RE.exec(raw)) !== null) {
+    const clauses = cm[0].split(ZH_PARTICLE_SPLIT_RE);
+    for (const clause of clauses) {
+      if (clause.length < 2) continue;
+      const chars = Array.from(clause);
+      if (chars.length < 2) continue;
+      for (let i = 0; i + 1 < chars.length; i += 2) {
+        const bg = chars[i] + chars[i + 1];
+        if (!ZH_STOPWORDS.has(bg)) pushUnique(primary, bg);
+      }
+      if (chars.length % 2 === 1 && chars.length >= 3) {
+        const tailBg = chars[chars.length - 2] + chars[chars.length - 1];
+        if (!ZH_STOPWORDS.has(tailBg)) pushUnique(primary, tailBg);
+      }
+      for (let i = 1; i + 1 < chars.length; i += 2) {
+        const bg = chars[i] + chars[i + 1];
+        if (!ZH_STOPWORDS.has(bg)) pushUnique(secondary, bg);
+      }
+    }
+  }
+
+  return primary.concat(secondary).slice(0, maxTerms);
+}
+
+/**
+ * 评估本轮观测词集与历史滑动话题词包的连贯度。
+ * 结合 Jaccard 与 Overlap（Szymkiewicz–Simpson）系数，避免短追问误判为话题切换。
+ */
+export function computeTopicSimilarity(currentTerms, topicBag) {
+  const curSet = currentTerms instanceof Set ? currentTerms : new Set(Array.isArray(currentTerms) ? currentTerms : []);
+  const bagSet = topicBag instanceof Map
+    ? new Set(topicBag.keys())
+    : (topicBag instanceof Set ? topicBag : new Set(Array.isArray(topicBag) ? topicBag : []));
+
+  if (curSet.size === 0 || bagSet.size === 0) {
+    return { similarity: 0, jaccard: 0, overlap: 0, sharedTerms: [] };
+  }
+
+  const sharedTerms = [];
+  for (const t of curSet) {
+    if (bagSet.has(t)) sharedTerms.push(t);
+  }
+  const inter = sharedTerms.length;
+  if (inter === 0) {
+    return { similarity: 0, jaccard: 0, overlap: 0, sharedTerms };
+  }
+  const union = curSet.size + bagSet.size - inter;
+  const minSize = Math.min(curSet.size, bagSet.size);
+  const jaccard = union > 0 ? inter / union : 0;
+  const overlap = minSize > 0 ? inter / minSize : 0;
+  const similarity = 0.4 * jaccard + 0.6 * overlap;
+  return {
+    similarity: round6(similarity),
+    jaccard: round6(jaccard),
+    overlap: round6(overlap),
+    sharedTerms,
+  };
+}
+
+const NON_PRIVATE_HMM_SESSION_RE = /^(relay-|qq-group-|tg-group-|qq:group:|sub_|execution-|committee-|aa_|swarm-|subagent-)/i;
+const nonPrivateSessionCache = new WeakMap();
+
+function getNonPrivateSessionSet(metaDb) {
+  if (!metaDb || typeof metaDb.prepare !== 'function') return new Set();
+  const now = Date.now();
+  const hit = nonPrivateSessionCache.get(metaDb);
+  if (hit && (now - hit.at) < 30_000) return hit.set;
+  const set = new Set();
+  try {
+    const rows = metaDb.prepare(
+      "SELECT session_id FROM sessions WHERE meta_json IS NOT NULL AND json_extract(meta_json, '$.audience_scope') <> 'private'"
+    ).all();
+    for (const r of rows) if (r && r.session_id) set.add(String(r.session_id));
+  } catch { /* fallback to regex if column/json unavailable */ }
+  nonPrivateSessionCache.set(metaDb, { at: now, set });
+  return set;
+}
+
+function queryTermSeeds(metaDb, term, limit, echoSourceId) {
+  const nonPrivSet = getNonPrivateSessionSet(metaDb);
+  const expr = '"' + String(term).replace(/"/g, '""') + '"';
+  let rows = [];
+  try {
+    rows = metaDb.prepare(
+      'SELECT f.rowid AS rid, f.echo_source_id AS sid, f.word_ord AS word_ord,' +
+      ' f.session AS session, f.seq AS seq, bm25(echo_words_fts) AS bm25' +
+      ' FROM echo_words_fts f WHERE echo_words_fts MATCH ?' +
+      ' ORDER BY bm25(echo_words_fts) LIMIT ?'
+    ).all(expr, limit);
+    if (echoSourceId) rows = rows.filter((r) => String(r.sid) === echoSourceId);
+    if (rows.length) rows = rows.filter((r) => !r.session || (!NON_PRIVATE_HMM_SESSION_RE.test(String(r.session)) && !nonPrivSet.has(String(r.session))));
+  } catch (e) {
+    if (/no such column/i.test(String((e && e.message) || e))) {
+      try {
+        rows = metaDb.prepare(
+          'SELECT rowid AS rid, bm25(echo_words_fts) AS bm25' +
+          ' FROM echo_words_fts WHERE echo_words_fts MATCH ?' +
+          ' ORDER BY bm25(echo_words_fts) LIMIT ?'
+        ).all(expr, limit);
+      } catch {
+        rows = [];
+      }
+    }
+  }
+  if (rows.length > 0) return rows;
+
+  // argent-host frame_fts / frame_index 回退（当 echo_words 为空时无缝检索现网 4.6w+ 对话帧，严格遵守 AEGIS 围栏）
+  try {
+    const fRows = metaDb.prepare(
+      'SELECT fi.rowid AS rid, f.source_id AS sid, fi.rowid AS word_ord,' +
+      ' f.session_id AS session, f.seq AS seq, bm25(frame_fts) AS bm25' +
+      " FROM frame_fts f JOIN frame_index fi ON fi.source_id = f.source_id AND fi.session_id = f.session_id AND fi.seq = f.seq" +
+      " WHERE frame_fts MATCH ? AND fi.type IN ('user', 'assistant')" +
+      ' ORDER BY bm25(frame_fts) LIMIT ?'
+    ).all(expr, Math.max(limit * 2, limit));
+    const filtered = fRows.filter((r) => {
+      if (echoSourceId && String(r.sid) !== echoSourceId) return false;
+      if (!r.session || NON_PRIVATE_HMM_SESSION_RE.test(String(r.session)) || nonPrivSet.has(String(r.session))) return false;
+      return true;
+    });
+    return filtered.slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+function readNamespaceMap(metaDb) {
+  const nsMap = new Map();
+  if (!metaDb || typeof metaDb.prepare !== 'function') return nsMap;
+  try {
+    const rows = metaDb.prepare('SELECT echo_source_id AS sid, namespace FROM echo_index_sources').all();
+    for (const r of rows) nsMap.set(String(r.sid), String(r.namespace || 'log'));
+  } catch {}
+  try {
+    const rows = metaDb.prepare('SELECT source_id AS sid, namespace FROM sources').all();
+    for (const r of rows) {
+      const k = String(r.sid);
+      if (!nsMap.has(k)) nsMap.set(k, String(r.namespace || 'v4log'));
+    }
+  } catch {}
+  return nsMap;
+}
+
+function fetchWordMetaByPairs(metaDb, pairs) {
+  const out = new Map();
+  if (!metaDb || typeof metaDb.prepare !== 'function' || pairs.length === 0) return out;
+  const bySid = new Map();
+  for (const p of pairs) {
+    if (!bySid.has(p.sid)) bySid.set(p.sid, new Set());
+    bySid.get(p.sid).add(p.wordOrd);
+  }
+  for (const [sid, ordSet] of bySid) {
+    const ords = Array.from(ordSet);
+    if (!ords.length) continue;
+    const ph = ords.map(() => '?').join(',');
+    let foundCount = 0;
+    try {
+      const stmt = metaDb.prepare(
+        'SELECT echo_source_id AS sid, word_ord, session, seq, t, text' +
+        ' FROM echo_words WHERE echo_source_id = ? AND word_ord IN (' + ph + ')'
+      );
+      const rows = stmt.all.apply(stmt, [sid].concat(ords));
+      foundCount = rows.length;
+      for (const w of rows) {
+        const nid = 'w:' + Number(w.word_ord);
+        out.set(nodeKeyOf(String(w.sid), nid), {
+          sid: String(w.sid),
+          nodeId: nid,
+          kind: 'word',
+          session: String(w.session || ''),
+          seq: Number(w.seq || 0),
+          tMs: Date.parse(w.t) || 0,
+          text: String(w.text || ''),
+        });
+      }
+    } catch {}
+    if (foundCount === 0) {
+      try {
+        const stmt = metaDb.prepare(
+          'SELECT source_id AS sid, rowid AS word_ord, session_id AS session, seq, event_at AS t, snippet AS text' +
+          ' FROM frame_index WHERE source_id = ? AND rowid IN (' + ph + ')'
+        );
+        const rows = stmt.all.apply(stmt, [sid].concat(ords));
+        for (const w of rows) {
+          const nid = 'w:' + Number(w.word_ord);
+          out.set(nodeKeyOf(String(w.sid), nid), {
+            sid: String(w.sid),
+            nodeId: nid,
+            kind: 'word',
+            session: String(w.session || ''),
+            seq: Number(w.seq || 0),
+            tMs: Date.parse(w.t) || 0,
+            text: String(w.text || ''),
+          });
+        }
+      } catch {}
+    }
+  }
+  return out;
+}
+
+function fetchSnippetsForNodes(metaDb, nodes, maxChars) {
+  const snippets = new Map();
+  if (!metaDb || typeof metaDb.prepare !== 'function' || !nodes.length) return snippets;
+
+  const wordsBySid = new Map();
+  const sumsBySid = new Map();
+  const moRowIds = new Set();
+  for (const n of nodes) {
+    if (!n || !n.sid || !n.nodeId) continue;
+    const sid = String(n.sid);
+    const nid = String(n.nodeId);
+    if (nid.startsWith('mo:')) {
+      const rowId = Number(nid.slice(3));
+      if (Number.isInteger(rowId) && rowId > 0) moRowIds.add(rowId);
+    } else if (nid.startsWith('w:')) {
+      const ord = Number(nid.slice(2));
+      if (Number.isInteger(ord) && ord >= 0) {
+        if (!wordsBySid.has(sid)) wordsBySid.set(sid, new Set());
+        wordsBySid.get(sid).add(ord);
+      }
+    } else if (nid.startsWith('s:')) {
+      const cmpId = nid.slice(2);
+      if (cmpId) {
+        if (!sumsBySid.has(sid)) sumsBySid.set(sid, new Set());
+        sumsBySid.get(sid).add(cmpId);
+      }
+    }
+  }
+
+  if (moRowIds.size > 0) {
+    const arr = Array.from(moRowIds);
+    const ph = arr.map(() => '?').join(',');
+    try {
+      const stmt = metaDb.prepare('SELECT row_id, type, text FROM mo_ledger WHERE row_id IN (' + ph + ')');
+      for (const r of stmt.all.apply(stmt, arr)) {
+        const prefix = r.type ? '[' + String(r.type) + '] ' : '';
+        const txt = (prefix + String(r.text || '')).trim();
+        snippets.set(nodeKeyOf(MO_GRAPH_SID, 'mo:' + Number(r.row_id)), txt.length > maxChars ? txt.slice(0, maxChars) + '…' : txt);
+      }
+    } catch {}
+  }
+
+  for (const [sid, ordSet] of wordsBySid) {
+    const ords = Array.from(ordSet);
+    const ph = ords.map(() => '?').join(',');
+    let found = 0;
+    try {
+      const stmt = metaDb.prepare(
+        'SELECT word_ord, text FROM echo_words WHERE echo_source_id = ? AND word_ord IN (' + ph + ')'
+      );
+      const rows = stmt.all.apply(stmt, [sid].concat(ords));
+      found = rows.length;
+      for (const r of rows) {
+        const txt = String(r.text || '').trim();
+        snippets.set(nodeKeyOf(sid, 'w:' + Number(r.word_ord)), txt.length > maxChars ? txt.slice(0, maxChars) + '…' : txt);
+      }
+    } catch {}
+    if (found === 0) {
+      try {
+        const stmt = metaDb.prepare(
+          'SELECT rowid AS word_ord, snippet AS text FROM frame_index WHERE source_id = ? AND rowid IN (' + ph + ')'
+        );
+        const rows = stmt.all.apply(stmt, [sid].concat(ords));
+        for (const r of rows) {
+          const txt = String(r.text || '').trim();
+          snippets.set(nodeKeyOf(sid, 'w:' + Number(r.word_ord)), txt.length > maxChars ? txt.slice(0, maxChars) + '…' : txt);
+        }
+      } catch {}
+    }
+  }
+
+  for (const [sid, cmpSet] of sumsBySid) {
+    const cmps = Array.from(cmpSet);
+    const ph = cmps.map(() => '?').join(',');
+    try {
+      const stmt = metaDb.prepare(
+        'SELECT cmp_id, summary FROM echo_summaries WHERE echo_source_id = ? AND cmp_id IN (' + ph + ')'
+      );
+      const rows = stmt.all.apply(stmt, [sid].concat(cmps));
+      for (const r of rows) {
+        const txt = String(r.summary || '').trim();
+        snippets.set(nodeKeyOf(sid, 's:' + String(r.cmp_id)), txt.length > maxChars ? txt.slice(0, maxChars) + '…' : txt);
+      }
+    } catch {}
+  }
+
+  return snippets;
+}
+
+function resolvePtrToGraphNode(metaDb, ptr, explicitSid) {
+  if (!metaDb || typeof metaDb.prepare !== 'function' || typeof ptr !== 'string' || !ptr.trim()) return null;
+  const raw = ptr.trim();
+  const moMatch = /^墨:([1-9]\d{0,11})$/.exec(raw);
+  if (moMatch) {
+    return { sid: MO_GRAPH_SID, nodeId: 'mo:' + Number(moMatch[1]), ptr: raw };
+  }
+  if (raw.startsWith('idx:')) {
+    const cmpId = raw.slice(4);
+    try {
+      const row = explicitSid
+        ? metaDb.prepare('SELECT echo_source_id AS sid, cmp_id FROM echo_summaries WHERE echo_source_id = ? AND cmp_id = ?').get(explicitSid, cmpId)
+        : metaDb.prepare('SELECT echo_source_id AS sid, cmp_id FROM echo_summaries WHERE cmp_id = ? ORDER BY echo_source_id LIMIT 1').get(cmpId);
+      if (row) return { sid: String(row.sid), nodeId: 's:' + String(row.cmp_id), ptr: raw };
+    } catch {}
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = parsePtr(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.namespace !== 'log' && parsed.namespace !== 'v4log') return null;
+  const ns = parsed.namespace;
+  const sess = parsed.sessionId;
+  const seq = parsed.seq;
+  try {
+    const row = explicitSid
+      ? metaDb.prepare(
+          'SELECT w.echo_source_id AS sid, w.word_ord FROM echo_words w' +
+          ' JOIN echo_index_sources s ON s.echo_source_id = w.echo_source_id' +
+          ' WHERE w.echo_source_id = ? AND s.namespace = ? AND w.session = ? AND w.seq = ? LIMIT 1'
+        ).get(explicitSid, ns, sess, seq)
+      : metaDb.prepare(
+          'SELECT w.echo_source_id AS sid, w.word_ord FROM echo_words w' +
+          ' JOIN echo_index_sources s ON s.echo_source_id = w.echo_source_id' +
+          ' WHERE s.namespace = ? AND w.session = ? AND w.seq = ? ORDER BY w.echo_source_id LIMIT 1'
+        ).get(ns, sess, seq);
+    if (row) return { sid: String(row.sid), nodeId: 'w:' + Number(row.word_ord), ptr: raw };
+  } catch {}
+  return null;
+}
+
+function normalizeConfig(opts) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const merged = Object.assign({}, DEFAULT_HMM_CONFIG);
+  for (const key of Object.keys(DEFAULT_HMM_CONFIG)) {
+    if (o[key] !== undefined && Number.isFinite(Number(o[key]))) {
+      merged[key] = Number(o[key]);
+    }
+  }
+  merged.topicShiftThreshold = Math.max(0.01, Math.min(0.95, merged.topicShiftThreshold));
+  merged.stayDecay = Math.max(0.1, Math.min(0.99, merged.stayDecay));
+  merged.shiftReclaimFactor = Math.max(0.0, Math.min(0.5, merged.shiftReclaimFactor));
+  merged.evictFloor = Math.max(0.001, Math.min(0.5, merged.evictFloor));
+  merged.seedBoost = Math.max(0.05, Math.min(1.0, merged.seedBoost));
+  merged.hopDecay = Math.max(0.05, Math.min(0.95, merged.hopDecay));
+  merged.maxHops = Math.max(1, Math.min(2, Math.floor(merged.maxHops)));
+  merged.hopLimit = Math.max(10, Math.min(2000, Math.floor(merged.hopLimit)));
+  merged.seedLimitPerTerm = Math.max(1, Math.min(50, Math.floor(merged.seedLimitPerTerm)));
+  merged.maxTermsPerTurn = Math.max(1, Math.min(24, Math.floor(merged.maxTermsPerTurn)));
+  merged.maxWeight = Math.max(0.5, Math.min(5.0, merged.maxWeight));
+  merged.pushThreshold = Math.max(0.1, Math.min(merged.maxWeight, merged.pushThreshold));
+  merged.maxTurnDelta = Math.max(0.1, Math.min(merged.maxWeight, merged.maxTurnDelta));
+  merged.minTurnsForPush = Math.max(1, Math.min(10, Math.floor(merged.minTurnsForPush)));
+  merged.cooldownTurns = Math.max(1, Math.min(50, Math.floor(merged.cooldownTurns)));
+  merged.milestoneDeltaThreshold = Math.max(0.05, Math.min(1.5, merged.milestoneDeltaThreshold));
+  merged.chainSwitchMargin = Math.max(0.01, Math.min(1.0, merged.chainSwitchMargin));
+  merged.maxSessions = Math.max(1, Math.min(512, Math.floor(merged.maxSessions)));
+  merged.maxNodesPerSession = Math.max(8, Math.min(2048, Math.floor(merged.maxNodesPerSession)));
+  merged.maxDeliveryHistory = Math.max(4, Math.min(100, Math.floor(merged.maxDeliveryHistory)));
+  return Object.freeze(merged);
+}
+
+/**
+ * 组装从最早触发种子沿图边汇聚到目标节点的完整可追溯推理链。
+ */
+export function buildReasoningTrace(session, targetKey, snippetsMap, maxEntries = 16) {
+  const collected = [];
+  const visitedKeys = new Set();
+  const stepDedup = new Set();
+
+  const walk = (key, depth) => {
+    if (!key || depth > 4 || visitedKeys.has(key)) return;
+    visitedKeys.add(key);
+    const act = session.weights.get(key) || session.traceArchive.get(key);
+    if (!act || !Array.isArray(act.traces)) return;
+
+    for (const tr of act.traces) {
+      const sig = [tr.turn, act.sid, tr.nodeId, tr.kind, tr.fromSid || '', tr.fromNodeId || '', tr.viaEdge || ''].join('|');
+      if (!stepDedup.has(sig)) {
+        stepDedup.add(sig);
+        const k = nodeKeyOf(act.sid, tr.nodeId);
+        collected.push({
+          turn: tr.turn,
+          sid: act.sid,
+          nodeId: tr.nodeId,
+          ptr: tr.ptr || act.ptr,
+          kind: tr.kind,
+          fromSid: tr.fromSid || null,
+          fromNodeId: tr.fromNodeId || null,
+          fromPtr: tr.fromPtr || null,
+          viaEdge: tr.viaEdge || null,
+          crossSession: Boolean(tr.crossSession),
+          crossPlatform: Boolean(tr.crossPlatform),
+          edgeWeight: tr.edgeWeight != null ? round4(tr.edgeWeight) : null,
+          delta: round4(tr.delta),
+          terms: Array.isArray(tr.terms) ? tr.terms.slice(0, 6) : [],
+          snippet: snippetsMap ? (snippetsMap.get(k) || null) : null,
+          _order: tr.kind === 'seed' ? 0 : (tr.hop || 1),
+        });
+      }
+      if (tr.fromKey && tr.fromKey !== key) {
+        walk(tr.fromKey, depth + 1);
+      }
+    }
+  };
+
+  walk(targetKey, 0);
+
+  collected.sort((a, b) => {
+    if (a.turn !== b.turn) return a.turn - b.turn;
+    if (a._order !== b._order) return a._order - b._order;
+    return b.delta - a.delta;
+  });
+
+  const trimmed = collected.length > maxEntries
+    ? collected.slice(collected.length - maxEntries)
+    : collected;
+
+  return trimmed.map((x) => ({
+    turn: x.turn,
+    sid: x.sid,
+    nodeId: x.nodeId,
+    ptr: x.ptr,
+    kind: x.kind,
+    fromSid: x.fromSid,
+    fromNodeId: x.fromNodeId,
+    fromPtr: x.fromPtr,
+    viaEdge: x.viaEdge,
+    crossSession: x.crossSession,
+    crossPlatform: x.crossPlatform,
+    edgeWeight: x.edgeWeight,
+    delta: x.delta,
+    terms: x.terms,
+    snippet: x.snippet,
+  }));
+}
+
+export function createEchoGraphHmmTracker(opts = {}) {
+  const cfg = normalizeConfig(opts);
+  const sessions = new Map();
+
+  function touchSession(sessionId, nowMs) {
+    const id = String(sessionId == null ? '' : sessionId).trim() || 'default';
+    let s = sessions.get(id);
+    if (s) {
+      // LRU 刷新
+      sessions.delete(id);
+      sessions.set(id, s);
+      s.lastActiveAt = nowMs;
+      return s;
+    }
+    while (sessions.size >= cfg.maxSessions) {
+      const oldestKey = sessions.keys().next().value;
+      if (oldestKey === undefined) break;
+      sessions.delete(oldestKey);
+    }
+    s = {
+      sessionId: id,
+      host: null,
+      workspace: null,
+      turn: 0,
+      topicEpoch: 1,
+      topicShifts: 0,
+      totalPushes: 0,
+      totalAcks: 0,
+      totalReclaimedNodes: 0,
+      createdAt: nowMs,
+      lastActiveAt: nowMs,
+      topicBag: new Map(),      // term -> lastSeenTurn
+      weights: new Map(),       // nodeKey -> NodeActivation
+      traceArchive: new Map(),  // 近期被回收但仍可能被上游边引用的最小溯源缓存（有界）
+      pushedCooldown: new Map(), // nodeKey / ptrKey -> lastPushedTurn
+      ignoreStreaks: new Map(), // nodeKey -> 连续无视轮数
+      dampedNodes: new Map(),   // nodeKey -> 软阻尼系数 (0.15 ~ 1.0)
+      windowState: 'observing', // 'observing' | 'loaded' | 'held' | 'updated' | 'unloaded'
+      activeChain: null,        // 当前装载到该会话的最强动态推理链（同话题无进展时静默驻留）
+      lastUnloadedChain: null,  // 最近一次因话题切换被卸载的链条摘要
+      deliveryHistory: [],      // 真实投递历史（由调度器记账，有界）
+      lastPushed: null,
+      pushHistory: [],
+    };
+    sessions.set(id, s);
+    return s;
+  }
+
+  function snapshotActiveChain(chain) {
+    if (!chain) return null;
+    return {
+      ...chain,
+      reasoningTrace: Array.isArray(chain.reasoningTrace) ? chain.reasoningTrace.map((s) => ({ ...s })) : [],
+      sourceTerms: Array.isArray(chain.sourceTerms) ? chain.sourceTerms.slice() : [],
+      viaEdges: Array.isArray(chain.viaEdges) ? chain.viaEdges.slice() : [],
+    };
+  }
+
+  function appendTrace(act, entry) {
+    if (!Array.isArray(act.traces)) act.traces = [];
+    act.traces.push(entry);
+    if (act.traces.length > cfg.maxTraceEntries) {
+      act.traces.splice(0, act.traces.length - cfg.maxTraceEntries);
+    }
+  }
+
+  function archiveForTrace(session, key, act) {
+    session.traceArchive.set(key, {
+      sid: act.sid,
+      nodeId: act.nodeId,
+      session: act.session,
+      ptr: act.ptr,
+      traces: Array.isArray(act.traces) ? act.traces.slice(-6) : [],
+    });
+    while (session.traceArchive.size > cfg.maxNodesPerSession) {
+      const oldest = session.traceArchive.keys().next().value;
+      if (oldest === undefined) break;
+      session.traceArchive.delete(oldest);
+    }
+  }
+
+  function formatCandidate(act, session, nowMs) {
+    const damping = Number.isFinite(act.damping) ? Math.max(0.15, Math.min(1.0, act.damping)) : 1.0;
+    const baseScore = GRAPH_WEIGHTS.time * timeScore(act.tMs, nowMs, cfg.halfLifeDays)
+      + GRAPH_WEIGHTS.calls * callScore(act.calls);
+    const effectiveEphemeralWeight = round6(act.ephemeralWeight * damping);
+    const totalScore = Math.min(cfg.maxWeight + 0.4, effectiveEphemeralWeight + baseScore * 0.25 * damping);
+    const lastKeyPush = session.pushedCooldown.get(act.key);
+    const lastPtrPush = session.pushedCooldown.get('ptr:' + act.ptr);
+    const cooledByKey = lastKeyPush !== undefined && (session.turn - lastKeyPush) < cfg.cooldownTurns;
+    const cooledByPtr = lastPtrPush !== undefined && (session.turn - lastPtrPush) < cfg.cooldownTurns;
+    return {
+      key: act.key,
+      nodeId: act.nodeId,
+      sid: act.sid,
+      session: act.session,
+      seq: act.seq,
+      ptr: act.ptr,
+      kind: act.kind,
+      ephemeralWeight: round6(act.ephemeralWeight),
+      effectiveWeight: effectiveEphemeralWeight,
+      damping: round4(damping),
+      baseScore: round6(baseScore),
+      totalScore: round6(totalScore),
+      turnsAccumulated: act.turnsAccumulated,
+      lastActivatedTurn: act.lastActivatedTurn,
+      shiftedOut: Boolean(act.shiftedOut),
+      cooledDown: cooledByKey || cooledByPtr,
+    };
+  }
+
+  function hydratePushForCandidate(session, cand, metaDb, tsNow, turn, { chainId, stageVersion, chainAction }) {
+    const rawTrace = buildReasoningTrace(session, cand.key, null, cfg.maxTraceEntries);
+    const snippetTargets = [{ sid: cand.sid, nodeId: cand.nodeId }];
+    for (const step of rawTrace) {
+      const stepSid = step.sid || cand.sid;
+      snippetTargets.push({ sid: stepSid, nodeId: step.nodeId });
+    }
+    const snippetsMap = fetchSnippetsForNodes(metaDb, snippetTargets, cfg.snippetMaxChars);
+    const reasoningTrace = buildReasoningTrace(session, cand.key, snippetsMap, cfg.maxTraceEntries);
+    const crossSession = reasoningTrace.some((s) => s.crossSession === true);
+    const crossPlatform = reasoningTrace.some((s) => s.crossPlatform === true);
+    const viaEdges = Array.from(new Set(reasoningTrace.map((s) => s.viaEdge).filter(Boolean)));
+    return {
+      chainId,
+      stageVersion,
+      chainAction,
+      nodeId: cand.nodeId,
+      sid: cand.sid,
+      session: cand.session,
+      seq: cand.seq,
+      ptr: cand.ptr,
+      kind: cand.kind,
+      ephemeralWeight: cand.ephemeralWeight,
+      effectiveWeight: cand.effectiveWeight,
+      damping: cand.damping,
+      baseScore: cand.baseScore,
+      totalScore: cand.totalScore,
+      turnsAccumulated: cand.turnsAccumulated,
+      crossSession,
+      crossPlatform,
+      viaEdges,
+      snippet: snippetsMap.get(cand.key) || null,
+      reasoningTrace,
+      pushedAt: new Date(tsNow).toISOString(),
+      turn,
+      acknowledged: false,
+    };
+  }
+
+  function observeTurn({
+    sessionId,
+    text,
+    metaDb = null,
+    graphDb = null,
+    nowMs = Date.now(),
+    echoSourceId = null,
+    milestone = false,
+    host = null,
+    workspace = null,
+  } = {}) {
+    const t0 = Date.now();
+    const tsNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const session = touchSession(sessionId, tsNow);
+    if (host) session.host = String(host).trim();
+    if (workspace) session.workspace = String(workspace).trim();
+    session.turn += 1;
+    const turn = session.turn;
+
+    const terms = extractTopicTerms(text);
+    const queryTerms = terms.slice(0, cfg.maxTermsPerTurn);
+
+    // 1. 从 metaDb 只读提取本轮种子（无库或空词时安全降级）
+    const seedHits = new Map();
+    const hasMeta = Boolean(metaDb && typeof metaDb.prepare === 'function');
+    if (hasMeta && queryTerms.length > 0) {
+      for (const term of queryTerms) {
+        const rows = queryTermSeeds(metaDb, term, cfg.seedLimitPerTerm, echoSourceId ? String(echoSourceId) : null);
+        for (const r of rows) {
+          if (r.sid === undefined || r.sid === null || r.word_ord === undefined || r.word_ord === null) continue;
+          const sid = String(r.sid);
+          const wordOrd = Number(r.word_ord);
+          const nodeId = 'w:' + wordOrd;
+          const key = nodeKeyOf(sid, nodeId);
+          let hit = seedHits.get(key);
+          if (!hit) {
+            hit = {
+              key,
+              sid,
+              nodeId,
+              wordOrd,
+              session: String(r.session || ''),
+              seq: Number(r.seq || 0),
+              terms: new Set(),
+              bestBm25: Number(r.bm25 || 0),
+            };
+            seedHits.set(key, hit);
+          }
+          hit.terms.add(term);
+          if (Number(r.bm25) < hit.bestBm25) hit.bestBm25 = Number(r.bm25);
+        }
+      }
+    }
+
+    const nsMap = readNamespaceMap(metaDb);
+    const graphHealth = graphDb ? inspectGraphHealth(graphDb) : { schemaReady: false, hasNodes: false, ready: false, nodes: 0 };
+
+    // 2. 沿 echo-graph.db 的 ge 边进行 1–2 跳有界预扩展（严格走 (sid, src) 索引，控时 < 30ms）
+    const hop1Steps = [];
+    const hop2Steps = [];
+    const hop1Targets = new Set();
+    const allTouchedBySid = new Map();
+    const registerTouched = (sid, nid) => {
+      if (!allTouchedBySid.has(sid)) allTouchedBySid.set(sid, new Set());
+      allTouchedBySid.get(sid).add(nid);
+    };
+
+    const seedsBySid = new Map();
+    for (const hit of seedHits.values()) {
+      registerTouched(hit.sid, hit.nodeId);
+      if (!seedsBySid.has(hit.sid)) seedsBySid.set(hit.sid, []);
+      seedsBySid.get(hit.sid).push(hit);
+    }
+
+    if (graphDb && graphHealth.schemaReady && seedsBySid.size > 0) {
+      // 按目标 sid 分组收集第 2 跳前沿，支持任意跨平台 2 跳扩散（例如 Host -> mo -> Antigravity）
+      const hop2FrontierBySid = new Map(); // frontierSid -> Map<frontierNodeId, strongestStep>
+
+      for (const [sid, sHits] of seedsBySid) {
+        const seedNodeIds = sHits.map((h) => h.nodeId);
+        const seedHitByNid = new Map(sHits.map((h) => [h.nodeId, h]));
+        const ph1 = seedNodeIds.map(() => '?').join(',');
+        let edges1 = [];
+        try {
+          const stmt1 = graphDb.prepare(
+            'SELECT src, dst, kind, weight FROM ge WHERE sid = ? AND src IN (' + ph1 + ') LIMIT ?'
+          );
+          edges1 = stmt1.all.apply(stmt1, [sid].concat(seedNodeIds, [cfg.hopLimit]));
+        } catch {
+          edges1 = [];
+        }
+
+        for (const e of edges1) {
+          const src = String(e.src);
+          const parentSeed = seedHitByNid.get(src);
+          if (!parentSeed) continue;
+          const target = decodeEdgeTarget(sid, e.dst);
+          if (!target.nodeId) continue;
+          const dstSid = target.sid;
+          const dst = target.nodeId;
+          if (dstSid === sid && dst === src) continue;
+
+          const ew = clampEdgeWeight(e.weight);
+          const viaKind = String(e.kind || 'adjacent');
+          const kindMul = GRAPH_EDGE_WEIGHTS[viaKind] ?? 0.55;
+          const seedTermsArr = Array.from(parentSeed.terms);
+          const seedDelta = cfg.seedBoost * (1 + 0.15 * Math.min(2, seedTermsArr.length - 1));
+          const rawDelta = cfg.hopDecay * ew * kindMul * seedDelta;
+          if (rawDelta < 0.005) continue;
+
+          const dstKey = nodeKeyOf(dstSid, dst);
+          hop1Targets.add(dstKey);
+          registerTouched(dstSid, dst);
+          const step = {
+            hop: 1,
+            fromSid: sid,
+            sid: dstSid,
+            fromKey: parentSeed.key,
+            fromNodeId: src,
+            toKey: dstKey,
+            toNodeId: dst,
+            viaKind,
+            crossPlatform: Boolean(target.crossPlatform || dstSid !== sid),
+            edgeWeight: ew,
+            rawDelta,
+            terms: seedTermsArr,
+          };
+          hop1Steps.push(step);
+
+          if (!hop2FrontierBySid.has(dstSid)) hop2FrontierBySid.set(dstSid, new Map());
+          const fMap = hop2FrontierBySid.get(dstSid);
+          const prevF = fMap.get(dst);
+          if (!prevF || prevF.rawDelta < rawDelta) fMap.set(dst, step);
+        }
+      }
+
+      // 第 2 跳扩散（跨平台前沿各自走 (sid, src) 索引，受 maxHops 与前沿上限保护）
+      if (cfg.maxHops >= 2 && hop2FrontierBySid.size > 0) {
+        for (const [frontierSid, fMap] of hop2FrontierBySid) {
+          const frontierIds = Array.from(fMap.entries())
+            .sort((a, b) => b[1].rawDelta - a[1].rawDelta)
+            .slice(0, 60)
+            .map(([nid]) => nid);
+          if (frontierIds.length === 0) continue;
+          const ph2 = frontierIds.map(() => '?').join(',');
+          let edges2 = [];
+          try {
+            const stmt2 = graphDb.prepare(
+              'SELECT src, dst, kind, weight FROM ge WHERE sid = ? AND src IN (' + ph2 + ') LIMIT ?'
+            );
+            edges2 = stmt2.all.apply(stmt2, [frontierSid].concat(frontierIds, [cfg.hopLimit]));
+          } catch {
+            edges2 = [];
+          }
+          for (const e of edges2) {
+            const src = String(e.src);
+            const parentStep = fMap.get(src);
+            if (!parentStep) continue;
+            const target = decodeEdgeTarget(frontierSid, e.dst);
+            if (!target.nodeId) continue;
+            const dstSid = target.sid;
+            const dst = target.nodeId;
+            const dstKey = nodeKeyOf(dstSid, dst);
+            if (dstKey === parentStep.toKey || dstKey === parentStep.fromKey || isSecondHopBounceBack(dstKey, seedHits)) continue;
+
+            const ew = clampEdgeWeight(e.weight);
+            const viaKind = String(e.kind || 'adjacent');
+            const kindMul = GRAPH_EDGE_WEIGHTS[viaKind] ?? 0.55;
+            const rawDelta = cfg.hopDecay * ew * kindMul * parentStep.rawDelta;
+            if (rawDelta < 0.008) continue;
+
+            registerTouched(dstSid, dst);
+            hop2Steps.push({
+              hop: 2,
+              fromSid: frontierSid,
+              sid: dstSid,
+              fromKey: parentStep.toKey,
+              fromNodeId: src,
+              toKey: dstKey,
+              toNodeId: dst,
+              viaKind,
+              crossPlatform: Boolean(target.crossPlatform || dstSid !== frontierSid || parentStep.crossPlatform),
+              edgeWeight: ew,
+              rawDelta,
+              terms: parentStep.terms,
+            });
+          }
+        }
+      }
+    }
+
+    // 3. HMM 话题连贯度判定（词项重叠度 + 活跃子图重合率）
+    const hadActiveTopic = session.weights.size > 0 && session.topicBag.size > 0;
+    const simInfo = computeTopicSimilarity(terms, session.topicBag);
+
+    const touchedForOverlap = new Set([...seedHits.keys(), ...hop1Targets]);
+    let overlapCount = 0;
+    for (const k of touchedForOverlap) {
+      const existing = session.weights.get(k);
+      if (existing && !existing.shiftedOut && existing.ephemeralWeight > cfg.evictFloor) {
+        overlapCount += 1;
+      }
+    }
+    const subgraphOverlap = touchedForOverlap.size > 0 ? overlapCount / touchedForOverlap.size : 0;
+
+    const topicShifted = isTopicShiftedV2({
+      hadActiveTopic,
+      termsCount: terms.length,
+      similarity: simInfo.similarity,
+      shiftThreshold: cfg.topicShiftThreshold,
+      subgraphOverlap,
+    });
+
+    // 4. 驻留衰减或话题切换自动卸载旧推理链 + 回收旧临时权重
+    let reclaimedCount = 0;
+    let unloadedChain = null;
+    if (topicShifted) {
+      session.topicShifts += 1;
+      session.topicEpoch += 1;
+      session.topicBag.clear();
+      if (session.activeChain) {
+        unloadedChain = {
+          chainId: session.activeChain.chainId,
+          stageVersion: session.activeChain.stageVersion,
+          primaryNodeId: session.activeChain.primaryNodeId,
+          primaryPtr: session.activeChain.primaryPtr,
+          turnsHeld: session.activeChain.turnsHeld,
+          unloadedAtTurn: turn,
+          unloadedAt: new Date(tsNow).toISOString(),
+          reason: 'topic-shifted',
+        };
+        session.lastUnloadedChain = unloadedChain;
+        session.activeChain = null;
+      }
+      for (const [k, act] of Array.from(session.weights.entries())) {
+        act.ephemeralWeight = round6(act.ephemeralWeight * cfg.shiftReclaimFactor);
+        act.shiftedOut = true;
+        if (act.ephemeralWeight <= cfg.evictFloor) {
+          archiveForTrace(session, k, act);
+          session.weights.delete(k);
+          reclaimedCount += 1;
+        }
+      }
+      session.totalReclaimedNodes += reclaimedCount;
+    } else if (session.weights.size > 0) {
+      for (const [k, act] of Array.from(session.weights.entries())) {
+        const factor = act.shiftedOut ? cfg.staleFastDecay : cfg.stayDecay;
+        act.ephemeralWeight = round6(act.ephemeralWeight * factor);
+        if (act.ephemeralWeight <= cfg.evictFloor) {
+          archiveForTrace(session, k, act);
+          session.weights.delete(k);
+          reclaimedCount += 1;
+        }
+      }
+      session.totalReclaimedNodes += reclaimedCount;
+    }
+
+    // 更新滑动话题词包（LRU 截断至 maxTopicTerms）
+    for (const t of terms) {
+      if (session.topicBag.has(t)) session.topicBag.delete(t);
+      session.topicBag.set(t, turn);
+    }
+    while (session.topicBag.size > cfg.maxTopicTerms) {
+      const oldestTerm = session.topicBag.keys().next().value;
+      if (oldestTerm === undefined) break;
+      session.topicBag.delete(oldestTerm);
+    }
+
+    // 5. 批量读取本轮触及节点元数据（gn + echo_words 回补）
+    const nodeMeta = new Map();
+    if (graphDb && graphHealth.schemaReady) {
+      for (const [sid, nidSet] of allTouchedBySid) {
+        const nids = Array.from(nidSet);
+        if (!nids.length) continue;
+        const ph = nids.map(() => '?').join(',');
+        try {
+          const stmt = graphDb.prepare(
+            'SELECT node_id, kind, session, seq, t_ms, calls FROM gn WHERE sid = ? AND node_id IN (' + ph + ')'
+          );
+          const rows = stmt.all.apply(stmt, [sid].concat(nids));
+          for (const n of rows) {
+            const nid = String(n.node_id);
+            nodeMeta.set(nodeKeyOf(sid, nid), {
+              sid,
+              nodeId: nid,
+              kind: String(n.kind || (nid.startsWith('s:') ? 'summary' : 'word')),
+              session: String(n.session || ''),
+              seq: Number(n.seq || 0),
+              tMs: Number(n.t_ms || 0),
+              calls: Number(n.calls || 0),
+            });
+          }
+        } catch {}
+      }
+    }
+
+    // 对图库未命中的词节点从 echo_words 补齐基础元数据
+    const missingWordPairs = [];
+    for (const hit of seedHits.values()) {
+      if (!nodeMeta.has(hit.key)) {
+        missingWordPairs.push({ sid: hit.sid, wordOrd: hit.wordOrd });
+      }
+    }
+    if (missingWordPairs.length > 0 && hasMeta) {
+      const wMeta = fetchWordMetaByPairs(metaDb, missingWordPairs);
+      for (const [k, wm] of wMeta) {
+        if (!nodeMeta.has(k)) {
+          nodeMeta.set(k, {
+            sid: wm.sid,
+            nodeId: wm.nodeId,
+            kind: 'word',
+            session: wm.session,
+            seq: wm.seq,
+            tMs: wm.tMs,
+            calls: 0,
+          });
+        }
+      }
+    }
+
+    // 批量只读读取持久化软阻尼（兼容无 gdamp 表的旧库，绝不写库）
+    const touchedPairsForDamp = [];
+    for (const [sid, nidSet] of allTouchedBySid) {
+      for (const nid of nidSet) touchedPairsForDamp.push({ sid, nodeId: nid });
+    }
+    const persistedDampMap = graphDb && graphHealth.schemaReady
+      ? readGraphDampingMap(graphDb, touchedPairsForDamp)
+      : new Map();
+
+    const resolveNodeDamping = (key) => {
+      const memD = session.dampedNodes.has(key) ? session.dampedNodes.get(key) : 1.0;
+      const dbRec = persistedDampMap.get(key);
+      const dbD = dbRec ? dbRec.damping : 1.0;
+      return Math.min(memD, dbD);
+    };
+
+    const ensureNodeActivation = (sid, nodeId, fallbackHit) => {
+      const key = nodeKeyOf(sid, nodeId);
+      let act = session.weights.get(key);
+      const m = nodeMeta.get(key);
+      const ns = nsMap.get(sid) || 'log';
+      const curDamp = resolveNodeDamping(key);
+      if (!act) {
+        const sessName = m ? m.session : (fallbackHit ? fallbackHit.session : (nodeId.startsWith('mo:') ? 'mo_ledger' : ''));
+        const seqNum = m ? m.seq : (fallbackHit ? fallbackHit.seq : (nodeId.startsWith('mo:') ? Number(nodeId.slice(3)) || 0 : 0));
+        const kind = m ? m.kind : (nodeId.startsWith('mo:') ? 'mo' : (nodeId.startsWith('s:') ? 'summary' : 'word'));
+        act = {
+          key,
+          sid,
+          nodeId,
+          ns,
+          kind,
+          session: sessName,
+          seq: seqNum,
+          ptr: makePtrFor(ns, nodeId, sessName, seqNum),
+          tMs: m ? m.tMs : 0,
+          calls: m ? m.calls : 0,
+          damping: curDamp,
+          ephemeralWeight: 0,
+          turnsAccumulated: 0,
+          lastActivatedTurn: 0,
+          shiftedOut: false,
+          traces: [],
+        };
+        session.weights.set(key, act);
+      } else {
+        if (m) {
+          // 同步最新 calls / tMs（例如上次采纳后 calls 已更新）
+          act.calls = m.calls;
+          if (m.tMs) act.tMs = m.tMs;
+        }
+        act.damping = curDamp;
+      }
+      return act;
+    };
+
+    const activatedThisTurn = new Set();
+    const turnDeltaByKey = new Map();
+
+    // 6. 注入本轮种子临时权重（受单轮最大增幅 maxTurnDelta 约束，避免首轮密集团簇过早爆阈值）
+    for (const hit of seedHits.values()) {
+      const act = ensureNodeActivation(hit.sid, hit.nodeId, hit);
+      const matchedTerms = Array.from(hit.terms);
+      const rawDelta = cfg.seedBoost * (1 + 0.15 * Math.min(2, matchedTerms.length - 1));
+      const delta = Math.min(cfg.maxTurnDelta, rawDelta);
+      act.ephemeralWeight = round6(Math.min(cfg.maxWeight, act.ephemeralWeight + delta));
+      turnDeltaByKey.set(act.key, (turnDeltaByKey.get(act.key) || 0) + delta);
+      act.shiftedOut = false;
+      if (!activatedThisTurn.has(act.key)) {
+        act.turnsAccumulated += 1;
+        act.lastActivatedTurn = turn;
+        activatedThisTurn.add(act.key);
+      }
+      appendTrace(act, {
+        turn,
+        hop: 0,
+        nodeId: act.nodeId,
+        ptr: act.ptr,
+        kind: 'seed',
+        fromSid: null,
+        fromKey: null,
+        fromNodeId: null,
+        fromPtr: null,
+        viaEdge: null,
+        crossSession: false,
+        crossPlatform: false,
+        edgeWeight: 1.0,
+        delta: round4(delta),
+        terms: matchedTerms,
+      });
+    }
+
+    // 7. 合并 1–2 跳扩散权重（共享同一单轮预算，同一 (from, to) 不跨跳重复计分，并精确记录跨会话/跨平台溯源边）
+    const allSpreadSteps = hop1Steps.concat(hop2Steps);
+    if (allSpreadSteps.length > 0) {
+      const byTarget = new Map();
+      for (const st of allSpreadSteps) {
+        if (!byTarget.has(st.toKey)) byTarget.set(st.toKey, []);
+        byTarget.get(st.toKey).push(st);
+      }
+      for (const [toKey, list] of byTarget) {
+        list.sort((a, b) => (a.hop - b.hop) || (b.rawDelta - a.rawDelta));
+        const usedSoFar = turnDeltaByKey.get(toKey) || 0;
+        let budgetLeft = Math.max(0, Math.min(cfg.maxSpreadPerTurn, cfg.maxTurnDelta - usedSoFar));
+        const primaryStep = list[0];
+        const act = ensureNodeActivation(primaryStep.sid, primaryStep.toNodeId, null);
+        let addedTotal = 0;
+        const seenFromThisTurn = new Set();
+        let acceptedEdges = 0;
+
+        for (const st of list) {
+          if (acceptedEdges >= 3 || budgetLeft <= 0.005) break;
+          const pairSig = st.fromKey + '\u0000' + st.viaKind;
+          if (seenFromThisTurn.has(pairSig)) continue;
+          seenFromThisTurn.add(pairSig);
+
+          const diminish = acceptedEdges === 0 ? 1.0 : (acceptedEdges === 1 ? 0.5 : 0.25);
+          const applied = Math.min(budgetLeft, st.rawDelta * diminish);
+          if (applied <= 0.005) continue;
+          budgetLeft -= applied;
+          addedTotal += applied;
+          acceptedEdges += 1;
+
+          const fromAct = session.weights.get(st.fromKey) || session.traceArchive.get(st.fromKey);
+          const fromMeta = nodeMeta.get(st.fromKey);
+          const fromSid = st.fromSid || (fromAct ? fromAct.sid : st.sid);
+          const fromSession = (fromAct && fromAct.session) || (fromMeta && fromMeta.session) || '';
+          const fromPtr = fromAct
+            ? fromAct.ptr
+            : makePtrFor(nsMap.get(fromSid) || 'log', st.fromNodeId, fromSession, fromMeta ? fromMeta.seq : 0);
+          const isCrossPlatform = Boolean(st.crossPlatform || (fromSid && fromSid !== act.sid));
+          const isCrossSession = Boolean(
+            isCrossPlatform
+            || (fromSession && act.session && fromSession !== act.session)
+            || st.viaKind === 'mo_anchor'
+            || st.viaKind === 'semantic_bridge'
+            || st.viaKind === 'co_entity'
+          );
+
+          appendTrace(act, {
+            turn,
+            hop: st.hop,
+            nodeId: act.nodeId,
+            ptr: act.ptr,
+            kind: st.hop === 1 ? 'spread-1hop' : 'spread-2hop',
+            fromSid,
+            fromKey: st.fromKey,
+            fromNodeId: st.fromNodeId,
+            fromPtr,
+            viaEdge: st.viaKind,
+            crossSession: isCrossSession,
+            crossPlatform: isCrossPlatform,
+            edgeWeight: st.edgeWeight,
+            delta: round4(applied),
+            terms: st.terms,
+          });
+        }
+
+        if (addedTotal > 0) {
+          act.ephemeralWeight = round6(Math.min(cfg.maxWeight, act.ephemeralWeight + addedTotal));
+          turnDeltaByKey.set(toKey, usedSoFar + addedTotal);
+          act.shiftedOut = false;
+          if (!activatedThisTurn.has(act.key)) {
+            act.turnsAccumulated += 1;
+            act.lastActivatedTurn = turn;
+            activatedThisTurn.add(act.key);
+          }
+        }
+      }
+    }
+
+    // 8. 会话单表容量保护（超过 maxNodesPerSession 时淘汰权重最低节点）
+    if (session.weights.size > cfg.maxNodesPerSession) {
+      const sortedAll = Array.from(session.weights.values()).sort((a, b) => a.ephemeralWeight - b.ephemeralWeight);
+      const excess = session.weights.size - cfg.maxNodesPerSession;
+      for (let i = 0; i < excess; i += 1) {
+        const drop = sortedAll[i];
+        archiveForTrace(session, drop.key, drop);
+        session.weights.delete(drop.key);
+        reclaimedCount += 1;
+        session.totalReclaimedNodes += 1;
+      }
+    }
+
+    // 9. 计算候选热度榜与严格 Top-1 主动推送判决（软阻尼降低优先级但永不删节点）
+    const ranked = Array.from(session.weights.values())
+      .filter((act) => !act.shiftedOut)
+      .map((act) => formatCandidate(act, session, tsNow))
+      .sort((a, b) => {
+        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+        if (b.effectiveWeight !== a.effectiveWeight) return b.effectiveWeight - a.effectiveWeight;
+        if (b.turnsAccumulated !== a.turnsAccumulated) return b.turnsAccumulated - a.turnsAccumulated;
+        return a.nodeId.localeCompare(b.nodeId);
+      });
+
+    const topCandidates = ranked.slice(0, cfg.topCandidatesLimit).map((c) => ({
+      nodeId: c.nodeId,
+      sid: c.sid,
+      session: c.session,
+      seq: c.seq,
+      ptr: c.ptr,
+      kind: c.kind,
+      ephemeralWeight: c.ephemeralWeight,
+      effectiveWeight: c.effectiveWeight,
+      damping: c.damping,
+      baseScore: c.baseScore,
+      totalScore: c.totalScore,
+      turnsAccumulated: c.turnsAccumulated,
+      cooledDown: c.cooledDown,
+    }));
+
+    // 9b. 每个活跃会话的动态推理链窗口 5 态决策：
+    //   observing（未达阈值）→ loaded（首次装载最强链条）→ held（话题维持中静默驻留、绝不重复注入）
+    //   → updated（显式 milestone / 跃迁更高权新证据 / 权重净增达 milestoneDeltaThreshold）→ unloaded（话题切换卸载）
+    let pushed = null;
+    let chainAction = 'observing';
+    let shouldDeliver = false;
+    let updateReason = null;
+
+    const recordPushForSession = (cand, nextChainId, nextStageVersion, actionName, sourceTermsList) => {
+      session.pushedCooldown.set(cand.key, turn);
+      session.pushedCooldown.set('ptr:' + cand.ptr, turn);
+      session.totalPushes += 1;
+      const p = hydratePushForCandidate(session, cand, metaDb, tsNow, turn, {
+        chainId: nextChainId,
+        stageVersion: nextStageVersion,
+        chainAction: actionName,
+      });
+      session.lastPushed = p;
+      session.pushHistory.push(p);
+      if (session.pushHistory.length > cfg.maxPushHistory) {
+        session.pushHistory.splice(0, session.pushHistory.length - cfg.maxPushHistory);
+      }
+      const prevDeliveredCount = session.activeChain ? session.activeChain.deliveredCount : 0;
+      const prevLoadedAtTurn = session.activeChain && actionName === 'updated' ? session.activeChain.loadedAtTurn : turn;
+      const prevLoadedAt = session.activeChain && actionName === 'updated' ? session.activeChain.loadedAt : p.pushedAt;
+      session.activeChain = {
+        chainId: nextChainId,
+        topicEpoch: session.topicEpoch,
+        stageVersion: nextStageVersion,
+        primaryNodeId: cand.nodeId,
+        primaryPtr: cand.ptr,
+        primarySid: cand.sid,
+        primarySession: cand.session,
+        primarySeq: cand.seq,
+        loadedWeight: cand.effectiveWeight,
+        currentWeight: cand.effectiveWeight,
+        damping: cand.damping,
+        totalScore: cand.totalScore,
+        turnsAccumulated: cand.turnsAccumulated,
+        crossSession: p.crossSession,
+        crossPlatform: p.crossPlatform,
+        viaEdges: p.viaEdges,
+        loadedAtTurn: prevLoadedAtTurn,
+        lastUpdatedTurn: turn,
+        turnsHeld: 0,
+        ignoredStreak: session.ignoreStreaks.get(cand.key) || 0,
+        adoptedCount: 0,
+        snippet: p.snippet,
+        reasoningTrace: p.reasoningTrace,
+        sourceTerms: sourceTermsList,
+        deliveredCount: prevDeliveredCount + 1,
+        loadedAt: prevLoadedAt,
+        updatedAt: p.pushedAt,
+      };
+      return p;
+    };
+
+    if (!session.activeChain) {
+      const best = ranked.find((c) => c.effectiveWeight >= cfg.pushThreshold && c.turnsAccumulated >= cfg.minTurnsForPush && !c.cooledDown) || null;
+      if (best) {
+        chainAction = 'loaded';
+        shouldDeliver = true;
+        updateReason = 'threshold-reached';
+        const chainId = `chain-e${session.topicEpoch}-${best.nodeId}`;
+        pushed = recordPushForSession(best, chainId, 1, 'loaded', Array.from(new Set(terms)).slice(0, 12));
+      } else if (unloadedChain) {
+        chainAction = 'unloaded';
+        shouldDeliver = false;
+      } else {
+        chainAction = 'observing';
+        shouldDeliver = false;
+      }
+    } else {
+      // 话题维持中且已装载 activeChain：仅在阶段性成果 / 显著演进时动态更新，否则保持静默驻留（held，零重复注入！）
+      const curChain = session.activeChain;
+      const curKey = nodeKeyOf(curChain.primarySid, curChain.primaryNodeId);
+      const curCand = ranked.find((c) => c.key === curKey) || null;
+      const curWeight = curCand
+        ? curCand.effectiveWeight
+        : round6((session.weights.get(curKey) && session.weights.get(curKey).ephemeralWeight * (session.weights.get(curKey).damping ?? 1.0)) || 0);
+      const curTotalScore = curCand ? curCand.totalScore : curWeight;
+      curChain.currentWeight = curWeight;
+      const weightDelta = round6(curWeight - curChain.loadedWeight);
+
+      const altBest = ranked.find((c) => (
+        c.ptr !== curChain.primaryPtr
+        && c.effectiveWeight >= cfg.pushThreshold
+        && c.turnsAccumulated >= cfg.minTurnsForPush
+        && !c.cooledDown
+      )) || null;
+
+      let updateTarget = null;
+      if (milestone === true) {
+        if (altBest && altBest.totalScore >= curTotalScore) {
+          updateTarget = altBest;
+          updateReason = 'explicit-milestone-promoted';
+        } else if (curCand) {
+          updateTarget = curCand;
+          updateReason = 'explicit-milestone';
+        } else if (ranked.length > 0) {
+          updateTarget = ranked[0];
+          updateReason = 'explicit-milestone-top';
+        }
+      } else if (altBest && altBest.totalScore >= round6(curTotalScore + cfg.chainSwitchMargin)) {
+        updateTarget = altBest;
+        updateReason = 'stronger-node-promotion';
+      } else if (curCand && !curCand.cooledDown && curWeight >= cfg.pushThreshold && weightDelta >= cfg.milestoneDeltaThreshold) {
+        updateTarget = curCand;
+        updateReason = 'weight-milestone-delta';
+      }
+
+      if (updateTarget) {
+        chainAction = 'updated';
+        shouldDeliver = true;
+        const nextStage = curChain.stageVersion + 1;
+        const mergedTerms = Array.from(new Set([...(curChain.sourceTerms || []), ...terms])).slice(0, 16);
+        pushed = recordPushForSession(updateTarget, curChain.chainId, nextStage, 'updated', mergedTerms);
+      } else {
+        // 维持期间绝不反复重复注入：保持 activeChain 原文本与版本稳定驻留！
+        chainAction = 'held';
+        shouldDeliver = false;
+        pushed = null;
+        curChain.turnsHeld += 1;
+      }
+    }
+
+    session.windowState = chainAction;
+
+    return {
+      ok: true,
+      sessionId: session.sessionId,
+      host: session.host,
+      workspace: session.workspace,
+      turn,
+      terms,
+      topicEpoch: session.topicEpoch,
+      topicShifted,
+      topicSimilarity: round4(simInfo.similarity),
+      subgraphOverlap: round4(subgraphOverlap),
+      reclaimedCount,
+      activeNodeCount: session.weights.size,
+      graphReady: graphHealth.ready,
+      ...(hasMeta ? {} : { degraded: 'meta-unavailable' }),
+      windowState: session.windowState,
+      chainAction,
+      shouldDeliver,
+      stageVersion: session.activeChain ? session.activeChain.stageVersion : 0,
+      updateReason,
+      activeChain: snapshotActiveChain(session.activeChain),
+      unloadedChain,
+      topCandidates,
+      pushed,
+      ms: Date.now() - t0,
+    };
+  }
+
+  function getSessionState(sessionId, nowMs = Date.now()) {
+    const id = String(sessionId == null ? '' : sessionId).trim() || 'default';
+    const session = sessions.get(id);
+    if (!session) {
+      return {
+        exists: false,
+        sessionId: id,
+        host: null,
+        workspace: null,
+        turn: 0,
+        topicEpoch: 0,
+        topicShifts: 0,
+        totalPushes: 0,
+        totalAcks: 0,
+        totalReclaimedNodes: 0,
+        windowState: 'observing',
+        stageVersion: 0,
+        activeChain: null,
+        lastUnloadedChain: null,
+        deliveryHistory: [],
+        activeTopicTerms: [],
+        activeNodeCount: 0,
+        hotNodes: [],
+        lastPushed: null,
+        pushHistory: [],
+        lastActiveAt: null,
+      };
+    }
+
+    const tsNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const hotNodes = Array.from(session.weights.values())
+      .map((act) => formatCandidate(act, session, tsNow))
+      .sort((a, b) => b.totalScore - a.totalScore)
+      .slice(0, 12)
+      .map((c) => ({
+        nodeId: c.nodeId,
+        sid: c.sid,
+        session: c.session,
+        seq: c.seq,
+        ptr: c.ptr,
+        kind: c.kind,
+        ephemeralWeight: c.ephemeralWeight,
+        baseScore: c.baseScore,
+        totalScore: c.totalScore,
+        turnsAccumulated: c.turnsAccumulated,
+        shiftedOut: c.shiftedOut,
+        cooledDown: c.cooledDown,
+      }));
+
+    return {
+      exists: true,
+      sessionId: session.sessionId,
+      host: session.host,
+      workspace: session.workspace,
+      turn: session.turn,
+      topicEpoch: session.topicEpoch,
+      topicShifts: session.topicShifts,
+      totalPushes: session.totalPushes,
+      totalAcks: session.totalAcks,
+      totalReclaimedNodes: session.totalReclaimedNodes,
+      windowState: session.windowState,
+      stageVersion: session.activeChain ? session.activeChain.stageVersion : 0,
+      activeChain: snapshotActiveChain(session.activeChain),
+      lastUnloadedChain: session.lastUnloadedChain ? { ...session.lastUnloadedChain } : null,
+      deliveryHistory: session.deliveryHistory.slice(-cfg.maxDeliveryHistory),
+      activeTopicTerms: Array.from(session.topicBag.keys()),
+      activeNodeCount: session.weights.size,
+      hotNodes,
+      lastPushed: session.lastPushed,
+      pushHistory: session.pushHistory.slice(-5),
+      lastActiveAt: new Date(session.lastActiveAt).toISOString(),
+    };
+  }
+
+  function getActiveChain(sessionId) {
+    const id = String(sessionId == null ? '' : sessionId).trim() || 'default';
+    const session = sessions.get(id);
+    return session ? snapshotActiveChain(session.activeChain) : null;
+  }
+
+  function setSessionMeta(sessionId, { host, workspace } = {}, nowMs = Date.now()) {
+    const tsNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const session = touchSession(sessionId, tsNow);
+    if (host !== undefined && host !== null && String(host).trim()) session.host = String(host).trim();
+    if (workspace !== undefined && workspace !== null && String(workspace).trim()) session.workspace = String(workspace).trim();
+    return { sessionId: session.sessionId, host: session.host, workspace: session.workspace };
+  }
+
+  function recordDelivery(sessionId, deliveryRecord = {}, nowMs = Date.now()) {
+    const tsNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const session = touchSession(sessionId, tsNow);
+    const entry = {
+      ...deliveryRecord,
+      recordedAt: deliveryRecord.recordedAt || new Date(tsNow).toISOString(),
+    };
+    session.deliveryHistory.push(entry);
+    if (session.deliveryHistory.length > cfg.maxDeliveryHistory) {
+      session.deliveryHistory.splice(0, session.deliveryHistory.length - cfg.maxDeliveryHistory);
+    }
+    return entry;
+  }
+
+  function getEphemeralWeightsMap(sessionId) {
+    const out = new Map();
+    const id = String(sessionId == null ? '' : sessionId).trim();
+    if (!id) return out;
+    const session = sessions.get(id);
+    if (!session) return out;
+    for (const [k, act] of session.weights) {
+      if (!act.shiftedOut && act.ephemeralWeight > 0) {
+        out.set(k, act.ephemeralWeight);
+      }
+    }
+    return out;
+  }
+
+  function listSessions() {
+    const items = [];
+    for (const s of sessions.values()) {
+      items.push({
+        sessionId: s.sessionId,
+        host: s.host,
+        workspace: s.workspace,
+        turn: s.turn,
+        topicEpoch: s.topicEpoch,
+        topicShifts: s.topicShifts,
+        totalPushes: s.totalPushes,
+        totalAcks: s.totalAcks,
+        totalReclaimedNodes: s.totalReclaimedNodes,
+        windowState: s.windowState,
+        stageVersion: s.activeChain ? s.activeChain.stageVersion : 0,
+        activeChain: snapshotActiveChain(s.activeChain),
+        deliveryHistory: s.deliveryHistory.slice(-5),
+        activeNodeCount: s.weights.size,
+        activeTopicTerms: Array.from(s.topicBag.keys()).slice(0, 10),
+        lastPushedPtr: s.lastPushed ? s.lastPushed.ptr : null,
+        lastActiveAt: new Date(s.lastActiveAt).toISOString(),
+      });
+    }
+    items.sort((a, b) => Date.parse(b.lastActiveAt) - Date.parse(a.lastActiveAt));
+    return {
+      ok: true,
+      count: items.length,
+      maxSessions: cfg.maxSessions,
+      sessions: items,
+    };
+  }
+
+  function acknowledgePush({ sessionId = null, ptr = null, nodeId = null, sid = null, graphDb = null, metaDb = null } = {}) {
+    const s = sessionId ? sessions.get(String(sessionId).trim()) : null;
+    let resolvedSid = sid ? String(sid).trim() : '';
+    let resolvedNodeId = nodeId ? String(nodeId).trim() : '';
+    let resolvedPtr = ptr ? String(ptr).trim() : '';
+
+    // 1. 优先从会话历史或活跃节点补全 (sid, nodeId)
+    if ((!resolvedSid || !resolvedNodeId) && s) {
+      if (resolvedPtr) {
+        const hist = [...s.pushHistory].reverse().find((h) => h.ptr === resolvedPtr);
+        if (hist) {
+          resolvedSid = resolvedSid || hist.sid;
+          resolvedNodeId = resolvedNodeId || hist.nodeId;
+        }
+        if (!resolvedSid || !resolvedNodeId) {
+          for (const act of s.weights.values()) {
+            if (act.ptr === resolvedPtr) {
+              resolvedSid = resolvedSid || act.sid;
+              resolvedNodeId = resolvedNodeId || act.nodeId;
+              break;
+            }
+          }
+        }
+      } else if (s.lastPushed) {
+        resolvedSid = resolvedSid || s.lastPushed.sid;
+        resolvedNodeId = resolvedNodeId || s.lastPushed.nodeId;
+        resolvedPtr = resolvedPtr || s.lastPushed.ptr;
+      }
+    }
+
+    // 2. 若仍缺 (sid, nodeId) 但给了 ptr 且 metaDb 可用，从主库只读反查门牌对应图节点
+    if ((!resolvedSid || !resolvedNodeId) && resolvedPtr && metaDb) {
+      const looked = resolvePtrToGraphNode(metaDb, resolvedPtr, resolvedSid || null);
+      if (looked) {
+        resolvedSid = resolvedSid || looked.sid;
+        resolvedNodeId = resolvedNodeId || looked.nodeId;
+      }
+    }
+
+    if (!resolvedSid || !resolvedNodeId) {
+      return {
+        ok: false,
+        code: 'ACK_TARGET_NOT_FOUND',
+        updated: 0,
+        sessionId: s ? s.sessionId : (sessionId || null),
+        ptr: resolvedPtr || null,
+        error: '无法解析要采纳确认的图节点（请提供 sid + nodeId 或有效的 ptr）',
+      };
+    }
+
+    const ackRes = ackGraphCalls(graphDb, resolvedSid, [resolvedNodeId]);
+    if (s && ackRes.ok) {
+      s.totalAcks += 1;
+      const nowIso = new Date().toISOString();
+      for (const h of s.pushHistory) {
+        if ((resolvedPtr && h.ptr === resolvedPtr) || (h.sid === resolvedSid && h.nodeId === resolvedNodeId)) {
+          h.acknowledged = true;
+          h.acknowledgedAt = nowIso;
+        }
+      }
+      const nk = nodeKeyOf(resolvedSid, resolvedNodeId);
+      const act = s.weights.get(nk);
+      if (act && ackRes.updated > 0) {
+        act.calls += 1;
+        act.damping = 1.0;
+      }
+      s.ignoreStreaks.delete(nk);
+      s.dampedNodes.delete(nk);
+      if (graphDb && ackRes.updated > 0) {
+        try {
+          const dampRes = recordGraphNoiseDamping(graphDb, { sid: resolvedSid, nodeId: resolvedNodeId, reset: true });
+          if (dampRes && dampRes.ok === false && !ackRes.dampingResetWarning) {
+            ackRes.dampingResetWarning = dampRes.error || dampRes.code || 'damping_reset_failed';
+          }
+        } catch (err) {
+          ackRes.dampingResetWarning = String((err && err.message) || err);
+        }
+      }
+    }
+
+    return {
+      ok: ackRes.ok,
+      code: ackRes.code || null,
+      acknowledged: Boolean(ackRes.ok && ackRes.updated > 0),
+      updated: ackRes.updated,
+      sid: resolvedSid,
+      nodeId: resolvedNodeId,
+      ptr: resolvedPtr || null,
+      sessionId: s ? s.sessionId : (sessionId || null),
+      ...(ackRes.error ? { error: ackRes.error } : {}),
+      ...(ackRes.dampingResetWarning ? { dampingResetWarning: ackRes.dampingResetWarning } : {}),
+    };
+  }
+
+  /**
+   * 隐式采纳与降噪闭环：
+   *   - 当助手回复显式引用了当前 activeChain 的 primaryPtr / primarySession 或高重叠关键工程实体时，
+   *     自动触发正反馈采纳（gn.calls + 1 并强化推理链边权，且解除任何软阻尼）；
+   *   - 若某链连续 3 轮被推后完全无视，则记入软阻尼（写入 gdamp 表，永不删除原文或节点，仅降触发优先级）。
+   */
+  function evaluateImplicitAdoption({
+    sessionId,
+    assistantText,
+    graphDb = null,
+    readonly = false,
+    edgeReinforceDelta = 0.05,
+    ignoreThreshold = 3,
+    nowMs = Date.now(),
+  } = {}) {
+    const id = String(sessionId == null ? '' : sessionId).trim() || 'default';
+    const session = sessions.get(id);
+    if (!session || !session.activeChain) {
+      return {
+        ok: true,
+        evaluated: false,
+        sessionId: id,
+        outcome: 'no-active-chain',
+        adopted: false,
+        damped: false,
+        ignoredStreak: 0,
+        damping: 1.0,
+      };
+    }
+
+    const chain = session.activeChain;
+    const nodeKey = nodeKeyOf(chain.primarySid, chain.primaryNodeId);
+    const reply = String(assistantText == null ? '' : assistantText).trim();
+    const threshold = Number.isFinite(Number(ignoreThreshold)) && Number(ignoreThreshold) >= 1
+      ? Math.floor(Number(ignoreThreshold))
+      : 3;
+
+    // 1. 收集当前 activeChain 的可核验信号
+    let matchedReason = null;
+    const matchedSignals = [];
+
+    if (reply) {
+      // 信号 A：显式引用 primaryPtr 或 primaryNodeId
+      if (chain.primaryPtr && reply.includes(chain.primaryPtr)) {
+        matchedReason = 'primary-ptr';
+        matchedSignals.push(chain.primaryPtr);
+      } else if (chain.primaryNodeId && chain.primaryNodeId.length >= 4 && reply.includes(chain.primaryNodeId)) {
+        matchedReason = 'primary-ptr';
+        matchedSignals.push(chain.primaryNodeId);
+      }
+
+      // 信号 B：显式引用来源会话名 primarySession（排除通用名 mo_ledger）
+      if (!matchedReason && chain.primarySession && chain.primarySession !== 'mo_ledger' && chain.primarySession.length >= 4) {
+        if (reply.includes(chain.primarySession)) {
+          matchedReason = 'primary-session';
+          matchedSignals.push(chain.primarySession);
+        }
+      }
+
+      // 信号 C：高重叠关键工程实体 / 高区分度主题词
+      if (!matchedReason) {
+        const chainTexts = [String(chain.snippet || '')];
+        if (Array.isArray(chain.reasoningTrace)) {
+          for (const st of chain.reasoningTrace) {
+            if (st && st.snippet) chainTexts.push(String(st.snippet));
+          }
+        }
+        const chainCorpus = chainTexts.join('\n');
+        const chainEntities = new Set(extractStrongEntities(chainCorpus, { maxEntities: 24 }));
+        const replyEntities = extractStrongEntities(reply, { maxEntities: 24 });
+        const sharedEntities = replyEntities.filter((e) => chainEntities.has(e));
+
+        if (
+          sharedEntities.length >= 2
+          || (sharedEntities.length === 1 && chainEntities.size > 0 && chainEntities.size <= 2)
+        ) {
+          matchedReason = 'entity-overlap';
+          matchedSignals.push(...sharedEntities.slice(0, 6));
+        } else {
+          // 中文场景降级到高区分度主题词高重叠检测
+          const chainTermSet = new Set([
+            ...extractTopicTerms(chainCorpus, { maxTerms: 24 }),
+            ...(Array.isArray(chain.sourceTerms) ? chain.sourceTerms : []),
+          ]);
+          const replyTerms = extractTopicTerms(reply, { maxTerms: 32 });
+          const sim = computeTopicSimilarity(replyTerms, chainTermSet);
+          if (sim.sharedTerms.length >= 3 && sim.overlap >= 0.35) {
+            matchedReason = 'entity-overlap';
+            matchedSignals.push(...sim.sharedTerms.slice(0, 6));
+          }
+        }
+      }
+    }
+
+    // 2. 命中隐式采纳 → 正反馈（calls + 1 + 强化推理链边权 + 解除软阻尼）
+    if (matchedReason) {
+      session.ignoreStreaks.set(nodeKey, 0);
+      session.dampedNodes.delete(nodeKey);
+      chain.ignoredStreak = 0;
+      chain.adoptedCount = (chain.adoptedCount || 0) + 1;
+      chain.damping = 1.0;
+      session.totalAcks += 1;
+
+      const act = session.weights.get(nodeKey);
+      if (act) {
+        act.calls += 1;
+        act.damping = 1.0;
+      }
+
+      let callsUpdated = 0;
+      let edgesReinforced = 0;
+      let persistCode = null;
+      if (!readonly && graphDb) {
+        const ackRes = ackGraphCalls(graphDb, chain.primarySid, [chain.primaryNodeId]);
+        if (ackRes.ok) callsUpdated = ackRes.updated;
+        else persistCode = ackRes.code || 'GRAPH_ACK_FAILED';
+
+        const traceEdges = [];
+        if (Array.isArray(chain.reasoningTrace)) {
+          for (const st of chain.reasoningTrace) {
+            if (!st || !st.fromNodeId || !st.viaEdge) continue;
+            traceEdges.push({
+              srcSid: st.fromSid || st.sid || chain.primarySid,
+              srcNodeId: st.fromNodeId,
+              dstSid: st.sid || chain.primarySid,
+              dstNodeId: st.nodeId,
+              kind: st.viaEdge,
+            });
+          }
+        }
+        if (traceEdges.length > 0) {
+          const rf = reinforceGraphEdges(graphDb, traceEdges, { delta: edgeReinforceDelta, maxWeight: 1.0 });
+          if (rf.ok) edgesReinforced = rf.updated;
+        }
+        try {
+          recordGraphNoiseDamping(graphDb, {
+            sid: chain.primarySid,
+            nodeId: chain.primaryNodeId,
+            reset: true,
+            nowMs,
+          });
+        } catch {}
+      }
+
+      const nowIso = new Date(Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()).toISOString();
+      for (const h of session.pushHistory) {
+        if (h.chainId === chain.chainId || (h.sid === chain.primarySid && h.nodeId === chain.primaryNodeId)) {
+          h.acknowledged = true;
+          h.acknowledgedAt = nowIso;
+          h.implicitAdoption = matchedReason;
+        }
+      }
+
+      return {
+        ok: true,
+        evaluated: true,
+        sessionId: id,
+        outcome: 'adopted',
+        adopted: true,
+        damped: false,
+        reason: matchedReason,
+        matchedSignals,
+        callsUpdated,
+        edgesReinforced,
+        ...(persistCode ? { persistCode } : {}),
+        ignoredStreak: 0,
+        damping: 1.0,
+        chainId: chain.chainId,
+        primaryPtr: chain.primaryPtr,
+        sid: chain.primarySid,
+        nodeId: chain.primaryNodeId,
+      };
+    }
+
+    // 3. 完全无视 → 累计无视计数，连续 >= 3 轮触发软阻尼（永不删原文，仅降触发优先级）
+    const nextStreak = (session.ignoreStreaks.get(nodeKey) || 0) + 1;
+    session.ignoreStreaks.set(nodeKey, nextStreak);
+    chain.ignoredStreak = nextStreak;
+
+    if (nextStreak >= threshold) {
+      const prevDamp = session.dampedNodes.get(nodeKey) ?? 1.0;
+      const nextDamp = prevDamp >= 0.99 ? 0.55 : Math.max(0.25, round4(prevDamp * 0.8));
+      session.dampedNodes.set(nodeKey, nextDamp);
+      chain.damping = nextDamp;
+
+      const act = session.weights.get(nodeKey);
+      if (act) act.damping = nextDamp;
+
+      let persistedDamping = false;
+      let persistCode = null;
+      if (!readonly && graphDb) {
+        const dr = recordGraphNoiseDamping(graphDb, {
+          sid: chain.primarySid,
+          nodeId: chain.primaryNodeId,
+          ignoreStreak: nextStreak,
+          damping: nextDamp,
+          nowMs,
+        });
+        persistedDamping = Boolean(dr && dr.ok);
+        if (!persistedDamping && dr) persistCode = dr.code || null;
+      }
+
+      return {
+        ok: true,
+        evaluated: true,
+        sessionId: id,
+        outcome: 'damped',
+        adopted: false,
+        damped: true,
+        ignoredStreak: nextStreak,
+        damping: nextDamp,
+        persistedDamping,
+        ...(persistCode ? { persistCode } : {}),
+        chainId: chain.chainId,
+        primaryPtr: chain.primaryPtr,
+        sid: chain.primarySid,
+        nodeId: chain.primaryNodeId,
+      };
+    }
+
+    const curDamp = session.dampedNodes.get(nodeKey) ?? 1.0;
+    return {
+      ok: true,
+      evaluated: true,
+      sessionId: id,
+      outcome: 'ignored',
+      adopted: false,
+      damped: false,
+      ignoredStreak: nextStreak,
+      damping: curDamp,
+      chainId: chain.chainId,
+      primaryPtr: chain.primaryPtr,
+      sid: chain.primarySid,
+      nodeId: chain.primaryNodeId,
+    };
+  }
+
+  function resetSession(sessionId) {
+    if (sessionId === '*') {
+      let total = 0;
+      for (const s of sessions.values()) total += s.weights.size;
+      const clearedSessions = sessions.size;
+      sessions.clear();
+      return { ok: true, sessionId: '*', existed: clearedSessions > 0, clearedSessions, reclaimedCount: total };
+    }
+    const id = String(sessionId == null ? '' : sessionId).trim() || 'default';
+    const existing = sessions.get(id);
+    if (!existing) {
+      return { ok: true, sessionId: id, existed: false, reclaimedCount: 0 };
+    }
+    const reclaimedCount = existing.weights.size;
+    sessions.delete(id);
+    return { ok: true, sessionId: id, existed: true, reclaimedCount };
+  }
+
+  function pruneIdleSessions(maxIdleMs = cfg.idleTtlMs, nowMs = Date.now()) {
+    const ttl = Number.isFinite(Number(maxIdleMs)) ? Math.max(0, Number(maxIdleMs)) : cfg.idleTtlMs;
+    const tsNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const prunedSessionIds = [];
+    for (const [id, s] of Array.from(sessions.entries())) {
+      if (tsNow - s.lastActiveAt >= ttl) {
+        sessions.delete(id);
+        prunedSessionIds.push(id);
+      }
+    }
+    return {
+      ok: true,
+      prunedCount: prunedSessionIds.length,
+      prunedSessionIds,
+      remainingCount: sessions.size,
+    };
+  }
+
+  return {
+    config: cfg,
+    observeTurn,
+    getSessionState,
+    getActiveChain,
+    setSessionMeta,
+    recordDelivery,
+    getEphemeralWeightsMap,
+    listSessions,
+    acknowledgePush,
+    evaluateImplicitAdoption,
+    resetSession,
+    pruneIdleSessions,
+  };
+}
+
+export class EchoGraphHmmTracker {
+  constructor(opts = {}) {
+    Object.assign(this, createEchoGraphHmmTracker(opts));
+  }
+}

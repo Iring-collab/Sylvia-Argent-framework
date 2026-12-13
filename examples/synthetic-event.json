@@ -1,0 +1,12 @@
+{
+  "record_id": "synthetic-event",
+  "occurred_at": "2026-01-01T00:00:00Z",
+  "recorded_at": "2026-01-01T00:00:00Z",
+  "type": "episode",
+  "source": [
+    "Synthetic example created for the public quickstart."
+  ],
+  "certainty": "explicit",
+  "status": "active",
+  "content": "An example orchid grows in the fictional greenhouse."
+}

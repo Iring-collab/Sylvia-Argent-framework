@@ -1,0 +1,286 @@
+{
+  "schema_version": "1.0",
+  "registry_version": "V0.5.0",
+  "updated_at": "2026-12-13",
+  "authoritative_doc": "docs/ARCHITECTURE.md",
+  "subsystem_count": 10,
+  "subsystems": [
+    {
+      "id": "POLARIS",
+      "cn_code": "北辰",
+      "cn_title": "人格选源",
+      "summary": "正式人格版本选源、双语言治理路径解析与资产清单契约",
+      "core_dir": "argent/polaris",
+      "owner_boundary": "身份基准、人格版本选源与资产清单；不负责动态心境计算与隐私裁决"
+    },
+    {
+      "id": "AEGIS",
+      "cn_code": "守界",
+      "cn_title": "隐私围栏",
+      "summary": "隐私围栏、临时规则框架、受众/场景隔离策略与入出站权限门控",
+      "core_dir": "argent/aegis",
+      "owner_boundary": "读取授权、对外披露隔离、群聊/私聊受众 fail-closed 门控；不替代记忆存储或检索"
+    },
+    {
+      "id": "ATLAS",
+      "cn_code": "星图",
+      "cn_title": "记忆存储与治理",
+      "summary": "不可变事件、三原语物理锁、冷帧无损金库、四支柱常态化治理与公开环境平行分仓",
+      "core_dir": "argent/atlas",
+      "owner_boundary": "原始证据与权威记忆落盘、冷层无损外置、双时态事实治理与分域切离；不负责跨端传输或召回排序"
+    },
+    {
+      "id": "WEAVE",
+      "cn_code": "织网",
+      "cn_title": "跨端同步",
+      "summary": "跨端 Git 事件同步、十模块变更分类、冲突守卫与分域游标推进",
+      "core_dir": "argent/weave",
+      "owner_boundary": "事件传输、变更范围规划与不可变字节核验；不直接执行语义排序或对话回复"
+    },
+    {
+      "id": "LANTERN",
+      "cn_code": "引灯",
+      "cn_title": "记忆检索",
+      "summary": "768d 软白化中轴、跨源加权 RRF、Z-score 门控、置信崖联想二跳、核心事实卡及 DejaVu / ECHO-HMM 扩展",
+      "core_dir": "argent/lantern",
+      "owner_boundary": "查询决策、几何白化、多源融合、多跳联想与认识卡/推理链激活；披露受 AEGIS 约束"
+    },
+    {
+      "id": "SILVERLINE",
+      "cn_code": "银线",
+      "cn_title": "上下文与压缩",
+      "summary": "上下文预算编排、保 KV 缓存大帧折叠指针、历史推理剔除与回合状态持久化",
+      "core_dir": "argent/silverline",
+      "owner_boundary": "会话焦点、预算分配、工具/思考帧折叠摘要与轮次状态锁；不取代长期记忆原件存储"
+    },
+    {
+      "id": "MORPH",
+      "cn_code": "演化",
+      "cn_title": "心境与底模适配",
+      "summary": "Affect V4 五维人类情绪动力学、Deadzone 行为张力投影、证据门控倾向演化与多底模策略编译",
+      "core_dir": "argent/morph",
+      "owner_boundary": "动态情绪动力学投影、长期倾向回放与底模校准；零好感度打分，不改写 POLARIS 正式人格原件"
+    },
+    {
+      "id": "PULSE",
+      "cn_code": "脉搏",
+      "cn_title": "健康与观测",
+      "summary": "十模块统一健康探针、SQLite 时序审计库、5 态迟滞信号总线、L0 取证与 L1 白名单微修护栏",
+      "core_dir": "argent/pulse",
+      "owner_boundary": "水位采样、流式 StallGuard、ACP 假活巡检与受控自愈熔断；不越权变更核心服务或治理原件"
+    },
+    {
+      "id": "BEACON",
+      "cn_code": "信标",
+      "cn_title": "端际中继与协同",
+      "summary": "Relay 消息队列、Todo 协同账本、Handoff 人工交接、投递去重与执行恢复预算",
+      "core_dir": "argent/beacon",
+      "owner_boundary": "跨端通信、租约与三级回执、任务状态机与脚本登记；权限受 AEGIS 约束"
+    },
+    {
+      "id": "VOLITION",
+      "cn_code": "意志",
+      "cn_title": "自主意向",
+      "summary": "自赋动机与慢循环意向、HPA 常驻主动意图快循环、工程态半自主 RSI、跨端表达门控与奇思阁",
+      "core_dir": "argent/volition",
+      "owner_boundary": "开放意向、主动开口克制与未发草稿箱、非任务奇思收藏及 L3 红线沙盒自研；复用 BEACON/AEGIS/PULSE 门控"
+    }
+  ],
+  "components": [
+    {
+      "id": "polaris-governance-authority",
+      "module": "POLARIS",
+      "name": "双语言治理路径与资产清单契约",
+      "core_paths": [
+        "argent/polaris/core/governance_paths.py",
+        "argent/polaris/core/asset-manifest.json",
+        "argent/polaris/core/asset-manifest.schema.json",
+        "argent/polaris/adapters/node-fs/governance-paths.mjs"
+      ]
+    },
+    {
+      "id": "aegis-policy-and-audience",
+      "module": "AEGIS",
+      "name": "宿主披露策略核心与受众隔离门控",
+      "core_paths": [
+        "argent/aegis/core/policy_runtime.py",
+        "argent/aegis/core/audience-policy.mjs",
+        "argent/aegis/rules/Privacy_Fence.example.md"
+      ]
+    },
+    {
+      "id": "atlas-store-and-governance",
+      "module": "ATLAS",
+      "co_modules": [
+        "SILVERLINE",
+        "LANTERN",
+        "AEGIS",
+        "PULSE"
+      ],
+      "name": "不可变记忆存储、三原语物理锁、冷帧金库、四支柱治理与公开平行分仓",
+      "core_paths": [
+        "argent/atlas/core/authority-layout.json",
+        "argent/atlas/core/authority_paths.py",
+        "argent/atlas/core/memory-policy.json",
+        "argent/atlas/core/memory-primitives.mjs",
+        "argent/atlas/core/tool-vault.mjs",
+        "argent/atlas/core/public-memory-scope.mjs",
+        "argent/atlas/governance/config.mjs",
+        "argent/atlas/governance/frame-compactor.mjs",
+        "argent/atlas/governance/index-hygiene.mjs",
+        "argent/atlas/governance/tier-lifecycle.mjs",
+        "argent/atlas/governance/long-term-metabolism.mjs",
+        "argent/atlas/governance/fact-governance.mjs",
+        "argent/atlas/governance/governor.mjs",
+        "argent/atlas/tools/slim-session-tools.mjs",
+        "argent/atlas/tools/public-memory-cut.mjs",
+        "argent/atlas/adapters/node-fs/raw-store.mjs"
+      ]
+    },
+    {
+      "id": "weave-sync-and-scope",
+      "module": "WEAVE",
+      "name": "Git 事件同步、变更分类与不可变冲突守卫",
+      "core_paths": [
+        "argent/weave/core/change_scope.py",
+        "memory_sync/write_event.py",
+        "memory_sync/merge.py",
+        "memory_sync/sync.py",
+        "memory_sync/incremental_sync.py",
+        "memory_sync/immutable_diff_guard.py"
+      ]
+    },
+    {
+      "id": "lantern-whitening-rrf-2hop",
+      "module": "LANTERN",
+      "name": "768d 软白化中轴、跨源 RRF、置信崖二跳、核心事实卡与独立召回服务",
+      "core_paths": [
+        "argent/lantern/core/isotropy_frame.py",
+        "argent/lantern/core/isotropy-frame.mjs",
+        "argent/lantern/core/hybrid_rrf.py",
+        "argent/lantern/core/associative_2hop.py",
+        "argent/lantern/core/associative-2hop.mjs",
+        "argent/lantern/core/reranker_client.py",
+        "argent/lantern/core/recall_enrichment.py",
+        "argent/lantern/core/citation_metadata.py",
+        "argent/lantern/core/core_facts.py",
+        "argent/lantern/adapters/standalone/owner-service.mjs",
+        "argent/lantern/adapters/standalone/recall-service.mjs",
+        "memory_sync/recall_v2.py",
+        "memory_sync/semantic_store.py",
+        "memory_sync/semantic_recall.py"
+      ]
+    },
+    {
+      "id": "lantern-extensions-dejavu-hmm",
+      "module": "LANTERN",
+      "co_modules": [
+        "SILVERLINE",
+        "AEGIS"
+      ],
+      "name": "既视感 3.0 认识卡与 ECHO-HMM 主动推理链扩展（MIT）",
+      "core_paths": [
+        "argent/lantern/extensions/dejavu/index.mjs",
+        "argent/lantern/extensions/dejavu/lib/engine.mjs",
+        "argent/lantern/extensions/dejavu/lib/continuity.mjs",
+        "argent/lantern/extensions/echo-hmm/echo-graph.mjs",
+        "argent/lantern/extensions/echo-hmm/echo-graph-builder.mjs",
+        "argent/lantern/extensions/echo-hmm/echo-graph-hmm.mjs",
+        "argent/lantern/extensions/echo-hmm/hmm-active-dispatcher.mjs"
+      ]
+    },
+    {
+      "id": "silverline-context-virtual-memory",
+      "module": "SILVERLINE",
+      "name": "上下文编排、保缓存折叠摘要与历史推理裁剪",
+      "core_paths": [
+        "argent/silverline/core/context-admission.mjs",
+        "argent/silverline/core/context-composer.mjs",
+        "argent/silverline/core/conversation-focus.mjs",
+        "argent/silverline/core/tool-digest.mjs",
+        "argent/silverline/core/context-trim.mjs",
+        "argent/silverline/adapters/node-fs/locked-turnstate.js"
+      ]
+    },
+    {
+      "id": "morph-affect-v4-and-tendency",
+      "module": "MORPH",
+      "name": "Affect V4 五维情绪动力学、证据倾向引擎与底模控制包",
+      "core_paths": [
+        "argent/morph/core/affect-math-v4.mjs",
+        "argent/morph/core/affect-projection-v4.mjs",
+        "argent/morph/core/affect-v4-store.mjs",
+        "argent/morph/core/affect-continuity.mjs",
+        "argent/morph/core/engine.py",
+        "argent/morph/core/legacy_guard.py",
+        "argent/morph/core/frozen-baseline.mjs",
+        "argent/morph/core/dynamic/packet.mjs"
+      ]
+    },
+    {
+      "id": "pulse-telemetry-and-remediation",
+      "module": "PULSE",
+      "co_modules": [
+        "VOLITION",
+        "BEACON"
+      ],
+      "name": "SQLite 时序审计库、5 态信号引擎、L0/L1 自愈护栏、ACP 巡检与 StallGuard",
+      "core_paths": [
+        "argent/pulse/core/status_probe.py",
+        "argent/pulse/core/stallguard.mjs",
+        "argent/pulse/core/config.mjs",
+        "argent/pulse/core/telemetry-store.mjs",
+        "argent/pulse/core/collectors.mjs",
+        "argent/pulse/core/collector-cli.mjs",
+        "argent/pulse/core/signal-engine.mjs",
+        "argent/pulse/core/l0-diagnostician.mjs",
+        "argent/pulse/core/l1-remediator.mjs",
+        "argent/pulse/core/acp-watchdog.mjs"
+      ]
+    },
+    {
+      "id": "beacon-relay-todo-budget",
+      "module": "BEACON",
+      "co_modules": [
+        "AEGIS"
+      ],
+      "name": "Relay 队列、Todo 协同、Handoff 交接与执行恢复预算",
+      "core_paths": [
+        "argent/beacon/core/ledger-replay.mjs",
+        "argent/beacon/core/execution-budget.mjs",
+        "argent/beacon/adapters/node-host/relay-host.mjs",
+        "argent/beacon/adapters/node-host/relay-todo.mjs",
+        "argent/beacon/adapters/node-host/handoff-core.mjs",
+        "argent/beacon/adapters/node-host/relay-ack-policy.mjs",
+        "argent/beacon/adapters/node-host/relay-dedupe.mjs"
+      ]
+    },
+    {
+      "id": "volition-autonomy-rsi-gate-cabinet",
+      "module": "VOLITION",
+      "co_modules": [
+        "POLARIS",
+        "MORPH",
+        "AEGIS",
+        "PULSE",
+        "BEACON"
+      ],
+      "name": "自主意向内核、工程态半自主 RSI、跨端表达门控、奇思阁与常驻主动意图（MIT）",
+      "core_paths": [
+        "argent/volition/core/state.mjs",
+        "argent/volition/core/context.mjs",
+        "argent/volition/adapters/activity.mjs",
+        "argent/volition/adapters/node-fs/store.mjs",
+        "argent/volition/rsi/policy.mjs",
+        "argent/volition/rsi/queue.mjs",
+        "argent/volition/rsi/sandbox.mjs",
+        "argent/volition/rsi/engine.mjs",
+        "argent/volition/expression-gate/gate-core.mjs",
+        "argent/volition/expression-gate/draft-box.mjs",
+        "argent/volition/curiosity-cabinet/cabinet-core.mjs",
+        "argent/volition/extensions/always-on-intent/index.mjs",
+        "argent/volition/extensions/always-on-intent/lib/js-engine-fallback.mjs"
+      ]
+    }
+  ]
+}
