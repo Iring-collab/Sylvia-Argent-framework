@@ -1,5 +1,5 @@
 /**
- * Non-Host host seam for P1-64. Uses the existing ATLAS B4 writer; no new raw
+ * Standalone host adapter. Uses the existing ATLAS B4 writer; no new raw
  * journal format, storage authority or grant. Only a trusted adapter may bind
  * a native session and supply messages. This is local code, not an RPC route.
  */

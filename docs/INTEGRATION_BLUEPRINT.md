@@ -1,6 +1,6 @@
 # 宿主装配蓝图
 
-ARGENT 本身不运行一个长期在线的模型进程。外部宿主拥有会话、身份认证、工具、模型和通道；十模块提供规则与领域契约。本页用于把已有源码放入真实运行流程，而非要求使用者照搬某个现役部署。
+ARGENT 本身不运行一个长期在线的模型进程。外部宿主拥有会话、身份认证、工具、模型和通道。四层十一个模块提供规则与领域契约。本页用于把已有源码放入真实运行流程，而非要求使用者照搬某个现役部署。
 
 ```mermaid
 flowchart LR
@@ -20,6 +20,8 @@ flowchart LR
   O --> U
   H --> B[BEACON 协作]
   H --> R[PULSE 诊断]
+  H --> I[INCARNATION 经授权执行与回读]
+  I --> R
 ```
 
 ## 1. 从单宿主开始
@@ -33,10 +35,12 @@ flowchart LR
 | 上下文装配 | 限制预算，保持会话身份，不注入无关档案 | SILVERLINE context-admission.mjs、context-composer.mjs、tool-digest.mjs、context-trim.mjs、conversation-focus.mjs |
 | 模型调用 | 确认真实 provider/model；可选基线与控制包 | MORPH frozen-baseline.mjs、dynamic/packet.mjs；model-adapter.mjs |
 | 输出 | 宿主核验身份、受众、资料暴露、来源；再发送或拒绝 | AEGIS policy_runtime.py；turn-runtime.mjs 的 authorizeOutput 接缝 |
-| 回合结束 | 保存获准发布的实际内容；识别重要事件与视图变更 | ATLAS；memory_sync/write_event.py、merge.py；PULSE stallguard.mjs |
-| 任务推进 | 发送协作消息、领取、回执、任务与交接 | BEACON relay-host.mjs、relay-todo.mjs |
+| 回合结束 | 保存获准发布的实际内容；识别重要事件与视图变更 | ATLAS；memory_sync/write_event.py、merge.py；SILVERLINE StallGuard（路径保留在 pulse/） |
+| 任务推进 | 发送协作消息、领取、回执、任务与交接 | BEACON relay-host.mjs、relay-todo.mjs、persistent-goal.mjs |
 | 新数据到达 | 同步事件、核验水位、刷新索引；不把同步等同注入 | WEAVE sync.py、incremental_sync.py |
-| 回合外自主与自愈 | 时序巡检、L1 白名单微修、RSI 沙盒提案与主动开口门控 | PULSE collector-cli.mjs；VOLITION state.mjs、rsi/engine.mjs、expression-gate/gate-core.mjs |
+| 目标与方法 | 明确验收条件，记录计划与停止条件 | VOLITION state.mjs、MORPH 方法评估（volition/rsi/） |
+| 工具执行 | 裁定权限，为每次尝试留存回执、回读、效果 | AEGIS 与 [INCARNATION contracts.mjs](../argent/incarnation/core/contracts.mjs) |
+| 观测与恢复 | 检查作用范围、运行效果、丢失回执和恢复条件 | PULSE collectors.mjs、INCARNATION assessRecovery |
 
 每个入口的授权、异常和真实返回值需要宿主处理。没有对应工具的聊天客户端只能手工接入，不能宣称自动记忆。
 

@@ -1,11 +1,9 @@
-# VOLITION · 意志（自主意向、门控克制与自我演进）
+# VOLITION · 意志
 
-负责 AI 实例在被动问答之外的自主性闭环：非任务型慢循环意向、事件驱动常驻主动意图快循环、工程态半自主递归自我改进（RSI）、跨端主动开口阈值门控与未发草稿箱，以及非功利性的奇思收藏空间。
+VOLITION 表达目标、动机和停止条件。需要改进方法时交给 MORPH，需要实际行动时经授权交给 INCARNATION。
 
-## 目录入口
-
-- `core/{state,context,seeds}.mjs` & `adapters/{activity.mjs,node-fs/store.mjs}`：轻量生活意向、机会去重、跨班次等待与受众安全投影状态机（不强加任务 KPI，允许选择安静休息）。
-- `rsi/{policy,queue,diagnostician,sandbox,engine,cli,model-choice}.mjs`：**工程态半自主 RSI 引擎**——物理级 L3 红线硬阻断（严禁触碰正式人格、AEGIS 围栏、记忆原件、密钥与自保护策略文件）、隔离 `git worktree` 五道验证门禁、窄白名单 L2-Auto 灰度与 T+1h/24h 恶化秒级回滚、核心代码强制生成 L2-PR 人工审批包及元学习教训账本。
-- `expression-gate/{gate-core,draft-box,adapters,gate-cli}.mjs`：**跨端主动开口门控与「想了想算了」草稿箱**——结合相关性、新意、MORPH Affect V4 心境调制与渠道打扰成本动态判定是否开口；严守 AEGIS 跨受众 fail-closed 隔离；按住未发的念头留档至 0600 草稿箱支持语境重提唤醒与克制率自校准。
-- `curiosity-cabinet/{cabinet-core,cabinet-cli}.mjs`：**奇思阁（Curiosity Cabinet）**——五格抽屉（`unsolved` / `quirk` / `spark` / `glimpse` / `hoard`）追加式非任务灵感收藏账本，支持跨时间批注与受众可见性过滤。
-- `extensions/always-on-intent/`（MIT）：**常驻主动意图状态机 v2.4.0（HPA v1.2）**——纯 Node 协议兼容引擎 + 可选 Rust 原生状态机引擎（`engine-rs/`），支持桌面与云端外挂探针（`sensors-builtin/`、`sensors-cloud/`）及 SM-C 显性失败审计。
+- [日常意向](core/state.mjs) 和 [上下文](core/context.mjs) 描述机会、等待和反馈。持续任务的执行状态另见 [BEACON](../beacon/core/persistent-goal.mjs)。
+- [表达门控](expression-gate/gate-core.mjs) 检查受众、通道和打扰成本。[信号适配器](expression-gate/adapters.mjs) 支持按通道指定 `quietEnabled: false`，与暂停发言和受众限制分别处理。每日上限为零时默认不发送，只有显式选择 `zeroDailyMeansUnlimited` 的 Telegram 私聊例外。
+- [草稿箱](expression-gate/draft-box.mjs) 保留未发送的想法。`hasDraftSpokenOverlap` 只提示语义线索，核对获准的实际回复后才能记录 `spoken`。已在对话里说过与主动发送 `sent` 分开统计。
+- [奇思阁](curiosity-cabinet/cabinet-core.mjs) 保存灵感与批注。[常驻意图扩展](extensions/always-on-intent/) 提供 JS 实现与独立可选的 Rust 引擎，保留 MIT 许可。
+- [RSI](rsi/) 兼容目录由 MORPH 负责方法评估，VOLITION 保留目标职责。

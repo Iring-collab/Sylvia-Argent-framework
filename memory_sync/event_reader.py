@@ -11,7 +11,10 @@ try:
 except ImportError:
     from authority_paths import atlas_path
 
-from sync import event_bytes, SyncError
+if __package__:
+    from .sync import event_bytes, SyncError
+else:
+    from sync import event_bytes, SyncError
 
 LEGACY_HASHES = json.loads(Path(__file__).with_name('legacy_event_hashes.json').read_text())
 

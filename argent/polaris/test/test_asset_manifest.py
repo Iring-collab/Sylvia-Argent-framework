@@ -1,4 +1,4 @@
-"""Read-only POLARIS asset pointer contract. Only Git TREE metadata is inspected."""
+"""Read-only POLARIS asset pointer contract. Only Git tree or source-archive metadata is inspected."""
 import json
 from pathlib import Path
 import re
@@ -12,7 +12,20 @@ SCHEMA = MODULE / "core" / "asset-manifest.schema.json"
 
 
 def git_object_type(relative):
-    """Check tracked asset TYPE without hydrating any asset blobs."""
+    """Use Git tree metadata in a checkout and lstat in a source archive."""
+    if not (ROOT / ".git").exists():
+        entry = ROOT
+        for part in relative.split("/"):
+            if part in {"", ".", ".."} or not entry.is_dir():
+                return None
+            if part not in {child.name for child in entry.iterdir()}:
+                return None
+            entry = entry / part
+            if entry.is_symlink():
+                return None
+        if entry.is_file():
+            return "blob"
+        return "tree" if entry.is_dir() else None
     output = subprocess.run(
         ["git", "ls-tree", "-z", "HEAD", "--", relative],
         cwd=ROOT, capture_output=True, check=True,
@@ -23,7 +36,7 @@ def git_object_type(relative):
         head, sep, name = row.partition(b"\t")
         if sep and name.decode("utf-8") == relative:
             values = head.decode("ascii").split(" ")
-            if len(values) == 3:
+            if len(values) == 3 and values[0] != "120000":
                 return values[1]
     return None
 

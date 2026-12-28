@@ -1,5 +1,5 @@
 /**
- * MORPH Affect V4 — PID/TTL Lease Lock, Crash-Idempotent Archive Store & Shadow Telemetry (P1-104 Phase 1).
+ * MORPH Affect V4 — PID/TTL Lease Lock, Crash-Idempotent Archive Store & Shadow Telemetry.
  *
  * Target location: repo/argent/morph/core/affect-v4-store.mjs
  * Contracts:

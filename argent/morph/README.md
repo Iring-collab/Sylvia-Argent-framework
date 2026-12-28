@@ -9,3 +9,7 @@
 - `core/engine.py` & `core/legacy_guard.py`：证据门控的长期倾向有界更新、反证回放与损坏快照隔离守卫。
 - `core/frozen-baseline.mjs` & `core/dynamic/{model-profile,signals,packet}.mjs`：45D 冻结基线编译器与按可信模型路由生成的限长动态补偿包。
 - `model-profiles.example.json` & `relational-texture.example.json`：脱敏底模校准与只读相处纹理配置示例。
+
+## 方法改进
+
+MORPH 负责选择、检验和修订实现方法。兼容实现仍从 [volition/rsi/](../volition/rsi/) 导入。VOLITION 设定目标和停止条件，AEGIS 审核权限，INCARNATION 记录实际执行。评估通过本身不会授予部署权限。

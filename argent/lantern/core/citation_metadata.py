@@ -1,5 +1,5 @@
 """
-ARGENT · LANTERN Citation Metadata Unifier (P1-80 W2-C.2).
+ARGENT · LANTERN Citation Metadata Unifier.
 
 Unifies heterogeneous recall candidates from three sources:
   - memory     (ATLAS events / long_term / short_term / episodes)

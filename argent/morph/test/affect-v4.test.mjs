@@ -867,7 +867,7 @@ test('Reg-M4B & Clock-Rollback: runtime guard scrubs raw decimals & English keys
 });
 
 
-test('P1-106-fix: soft-headroom damping prevents hard 1.0 ceiling saturation while keeping reverse pull sharp', () => {
+test('soft-headroom damping prevents hard 1.0 ceiling saturation while keeping reverse pull sharp', () => {
   let s = createInitialV4State(T0);
   for (let i = 0; i < 20; i++) {
     s = applyEmotionEvent(

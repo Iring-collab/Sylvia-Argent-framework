@@ -292,7 +292,10 @@ def stored_source_bytes(path):
 
 def scan_sources(folder):
     """Return (all stored bytes, strictly valid events, opaque source index)."""
-    from event_reader import source_event_bytes
+    if __package__:
+        from .event_reader import source_event_bytes
+    else:
+        from event_reader import source_event_bytes
     all_sources, valid, opaque = {}, {}, {}
     for path in sorted(folder.glob("*.json")):
         raw = stored_source_bytes(path)

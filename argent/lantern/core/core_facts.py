@@ -1,5 +1,5 @@
 """
-ARGENT · ATLAS/LANTERN High-Confidence Core Facts Card (P1-80 W2-C.3).
+ARGENT · ATLAS/LANTERN High-Confidence Core Facts Card.
 
 Maintains a compact (<= 20 entries) core fact layer loaded on cold start across
 authorized endpoints (Host / Antigravity / Gemini), while strictly respecting
@@ -175,7 +175,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     output is limited to ``shared_non_sensitive`` entries.
     """
     parser = argparse.ArgumentParser(
-        description="Emit validated LANTERN core facts (P1-80 W2-C.3).")
+        description="Emit validated LANTERN core facts.")
     parser.add_argument(
         "--file", default=str(pathlib.Path(__file__).with_name("core_facts.json")))
     parser.add_argument(

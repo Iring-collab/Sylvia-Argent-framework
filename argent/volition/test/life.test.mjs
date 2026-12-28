@@ -132,7 +132,7 @@ test('archive only actual settled expired opportunities; consumed wait survives 
   s=compactArchived(s,{archiveRef:'atlas:1',opportunityIds:['a-time']},s.revision,6000).state;
   assert.equal(s.opportunities.length,0);assert.equal(nextWake(s),null);
 });
-test('atomic store persists R2, CAS, unknown schema and lease fail closed',t=>{
+test('atomic store persists R2, CAS, unknown schema and lease fail closed',{skip:process.platform==='win32'&&'Requires POSIX directory ownership and modes. Run under Linux or WSL.'},t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'volition-r2-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   let held=true;const store=openStore({directory:dir,ownerEpoch:1,assertOwner:()=>held});
   const s=store.init();store.transact(s.revision,x=>({state:create(x,'a')}));

@@ -25,17 +25,19 @@ export const DRAFT_STATUSES = Object.freeze([
   'simmering',
   'reawakened',
   'sent',
+  'spoken',
   'archived',
   'dismissed',
   'promoted_to_cabinet',
 ]);
 
 export const VALID_TRANSITIONS = Object.freeze({
-  simmering: Object.freeze(['reawakened', 'sent', 'archived', 'dismissed', 'promoted_to_cabinet']),
-  reawakened: Object.freeze(['simmering', 'sent', 'archived', 'dismissed', 'promoted_to_cabinet']),
+  simmering: Object.freeze(['reawakened', 'sent', 'spoken', 'archived', 'dismissed', 'promoted_to_cabinet']),
+  reawakened: Object.freeze(['simmering', 'sent', 'spoken', 'archived', 'dismissed', 'promoted_to_cabinet']),
   archived: Object.freeze(['reawakened', 'promoted_to_cabinet', 'dismissed']),
-  promoted_to_cabinet: Object.freeze(['archived', 'sent']),
+  promoted_to_cabinet: Object.freeze(['archived', 'sent', 'spoken']),
   sent: Object.freeze([]),
+  spoken: Object.freeze([]),
   dismissed: Object.freeze([]),
 });
 
@@ -107,7 +109,7 @@ const STOPWORD_TOKENS = new Set([
   'the', 'and', 'for', 'that', 'this', 'with', 'from', 'just', 'have', 'been', 'will',
 ]);
 
-function extractTokens(text, extraTags = []) {
+export function extractTokens(text, extraTags = []) {
   const tokens = new Set();
   const tagTokens = new Set();
   const add = (s, isTag = false) => {
@@ -174,7 +176,8 @@ function readJsonlSafe(filePath) {
 }
 
 function foldDraftLedger(ledgerPath) {
-  const { records, corruptedLines } = readJsonlSafe(ledgerPath);
+  const { records, corruptedLines: initialCorruption } = readJsonlSafe(ledgerPath);
+  let corruptedLines = initialCorruption;
   const draftsMap = new Map();
 
   for (const rec of records) {
@@ -392,6 +395,7 @@ export function stashDraft(dataDir, payload = {}) {
       500,
     ),
     origin: cleanText(String(payload?.origin || 'volition'), 64) || 'volition',
+    ...(payload?.inquiryRef ? {inquiryRef: cleanText(String(payload.inquiryRef), 120)} : {}),
     status: 'simmering',
     gateResult: payload?.gateResult
       ? {
@@ -430,7 +434,7 @@ export function transitionDraft(
   const current = draftsMap.get(String(id || ''));
   if (!current) throw new Error('draft_not_found');
   if (!DRAFT_STATUSES.includes(nextStatus)) throw new Error('invalid_draft_transition');
-  if (current.aegisBlocked === true && (nextStatus === 'sent' || nextStatus === 'reawakened')) {
+  if (current.aegisBlocked === true && (nextStatus === 'sent' || nextStatus === 'spoken' || nextStatus === 'reawakened')) {
     throw new Error('aegis_blocked_draft_cannot_send');
   }
   const allowed = VALID_TRANSITIONS[current.status] || [];
@@ -690,6 +694,7 @@ export function computeCalibrationStats(dataDir, { windowDays = 7, now = Date.no
   let promotedCount = 0;
   let archivedCount = 0;
   let draftSentCount = 0;
+  let spokenCount = 0;
 
   for (const d of draftsMap.values()) {
     if (d.status === 'simmering') {
@@ -703,12 +708,14 @@ export function computeCalibrationStats(dataDir, { windowDays = 7, now = Date.no
       archivedCount += 1;
     } else if (d.status === 'sent') {
       draftSentCount += 1;
+    } else if (d.status === 'spoken') {
+      spokenCount += 1;
     }
   }
 
   const totalDrafts = draftsMap.size;
   const reawakenConversionRate = totalDrafts > 0
-    ? Math.round(((reawakenedCount + draftSentCount) / totalDrafts) * 10_000) / 10_000
+    ? Math.round(((reawakenedCount + draftSentCount + spokenCount) / totalDrafts) * 10_000) / 10_000
     : 0;
 
   const anomalies = [];
@@ -755,6 +762,7 @@ export function computeCalibrationStats(dataDir, { windowDays = 7, now = Date.no
     simmeringCount,
     staleSimmeringCount,
     reawakenedCount,
+    spokenCount,
     promotedCount,
     archivedCount,
     reawakenConversionRate,
@@ -790,4 +798,34 @@ export function buildCabinetPromotionPayload(draft) {
       restraintReason: draft.restraintReason || 'self_restraint',
     },
   };
+}
+
+// A lexical match is a review hint, not a delivery receipt. Confirm the actual
+// conversation and audience before recording a 'spoken' transition.
+export function hasDraftSpokenOverlap(draft, assistantText, { minMatches = 2 } = {}) {
+  if (!draft || typeof draft !== 'object') return { matched: false, score: 0, tagHits: 0, hits: [] };
+  const reply = String(assistantText || '').trim();
+  if (reply.length < 4) return { matched: false, score: 0, tagHits: 0, hits: [] };
+  const { tokens: replyTokens } = extractTokens(reply, []);
+  if (replyTokens.size === 0) return { matched: false, score: 0, tagHits: 0, hits: [] };
+
+  const { tokens: draftTokens, tagTokens: draftTagTokens } = extractTokens(
+    `${draft.draftText || ''} ${(draft.cueKeywords || []).join(' ')}`,
+    draft.topicTags || [],
+  );
+  if (draftTokens.size === 0) return { matched: false, score: 0, tagHits: 0, hits: [] };
+
+  const hits = [];
+  let tagHits = 0;
+  for (const tok of draftTokens) {
+    if (replyTokens.has(tok)) {
+      hits.push(tok);
+      if (draftTagTokens.has(tok)) tagHits += 1;
+    }
+  }
+  const denom = Math.max(1, Math.min(replyTokens.size, draftTokens.size));
+  const score = Math.min(1, Math.round((hits.length / denom) * 10_000) / 10_000);
+  const req = Math.max(2, Number(minMatches) || 2);
+  const matched = hits.length >= req || (tagHits >= 1 && hits.length >= 2);
+  return { matched, score, tagHits, hits: hits.slice(0, 12) };
 }

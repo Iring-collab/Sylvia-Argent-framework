@@ -181,7 +181,7 @@ test('Wave 2: fact-governance physically blocks closing append_only events', () 
       type: 'promise',
       mutability: 'append_only',
       recorded_at: '2026-11-01T10:00:00Z',
-      content: '生日约定与三个愿望',
+      content: '生日约定与项目纪念日',
     }),
     'utf8'
   );

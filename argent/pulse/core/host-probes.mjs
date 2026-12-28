@@ -623,7 +623,7 @@ export function readRelayDbStats(relayDbPath, nowMs = Date.now()) {
         const ms = Date.parse(oldest.oldest);
         if (Number.isFinite(ms)) oldestPendingAgeSec = Math.max(0, Math.round((nowMs - ms) / 1000));
       }
-      // P1-98: split actionable daemon-consumed headless pending vs human-waiting (production/session/desktop)
+      // split actionable daemon-consumed headless pending vs human-waiting (production/session/desktop)
       const hd = db.prepare(
         `SELECT COUNT(DISTINCT d.message_id) AS c, MIN(m.created_at_server) AS oldest
          FROM delivery d JOIN message m ON m.id = d.message_id
@@ -662,7 +662,8 @@ export function readRelayDbStats(relayDbPath, nowMs = Date.now()) {
   }
 }
 
-export function readInterconnectDb(interconnectDbPath, nowMs = Date.now()) {
+export function readInterconnectDb(interconnectDbPath, nowMs = Date.now(), retiredIds = []) {
+  const explicitlyRetired = new Set(retiredIds);
   const sq = getSqlite();
   if (!sq || !statSafe(interconnectDbPath).isFile) return { available: false, endpoints: [], retiredEndpoints: [], jobs: {} };
   let db = null;
@@ -684,7 +685,7 @@ export function readInterconnectDb(interconnectDbPath, nowMs = Date.now()) {
         pluginVersion: r.plugin_version || null,
         ageSeconds,
       };
-      if (String(r.endpoint || '').toLowerCase() === 'host') {
+      if (explicitlyRetired.has(r.endpoint)) {
         retiredEndpoints.push(item);
       } else {
         endpoints.push(item);

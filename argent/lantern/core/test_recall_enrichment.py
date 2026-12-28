@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 
-import recall_enrichment as re_mod
+from argent.lantern.core import recall_enrichment as re_mod
 
 
 class RecallEnrichmentTests(unittest.TestCase):

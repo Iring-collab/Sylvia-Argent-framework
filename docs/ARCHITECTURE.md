@@ -1,30 +1,38 @@
-# ARGENT 十模块架构总览
+# ARGENT v0.6.0 · 四层架构
 
-每个一级子模块拥有唯一、正交的领域职责；外部运行宿主、持久化介质与模型服务通过可替换适配器连接。完整数据流图见 [架构图册](ARCHITECTURE_MAPS.md)，分步落地路线见 [构筑手册](CONSTRUCTION_MANUAL.md)，机器可读组件清册见 [`../argent/registry.json`](../argent/registry.json)。
+按一个问题来读这张图：用户改了主意，另一端怎么知道，行动又怎么跟上？
 
-| 模块 | 领域边界 | 0.5.0 核心实现 |
-|---|---|---|
-| [POLARIS 北辰](../argent/polaris/README.md) | 人格选源与治理契约 | Python/Node 治理路径解析、资产清单 Schema 及虚构人格模板 |
-| [AEGIS 守界](../argent/aegis/README.md) | 隐私围栏与受众门控 | 宿主证明、默认拒绝披露裁决、多通道受众 fail-closed 门控与脱敏 |
-| [ATLAS 星图](../argent/atlas/README.md) | 记忆存储与常态治理 | 不可变事件、三原语护情物理锁、冷帧无损金库、四支柱自动治理、公开平行分仓与一键切口 |
-| [WEAVE 织网](../argent/weave/README.md) | 跨端增量同步 | Git 事件双向传输、十模块变更分类器、不可变字节守卫与分域游标 |
-| [LANTERN 引灯](../argent/lantern/README.md) | 混合检索与主动联想 | 768d 软白化中轴、跨源 RRF、Z-score 门控、置信崖联想二跳、核心事实卡、DejaVu 3.0 与 ECHO-HMM |
-| [SILVERLINE 银线](../argent/silverline/README.md) | 上下文虚拟内存 | 会话焦点、确定性预算装配、保缓存大帧指针折叠、历史推理剔除、回合状态锁 |
-| [MORPH 演化](../argent/morph/README.md) | 五维心境与底模适配 | Affect V4 五维情绪动力学与 Deadzone 投影、证据门控倾向引擎、45D 基线与底模动态控制包 |
-| [PULSE 脉搏](../argent/pulse/README.md) | 时序观测与受控自愈 | 十模块采集、SQLite 时序审计库、5 态迟滞信号、StallGuard、ACP 巡检、L0 取证与 L1 白名单微修 |
-| [BEACON 信标](../argent/beacon/README.md) | 端际中继与任务协同 | 本地 Relay API、Todo SQLite、Handoff 交接、投递去重、三级 ACK 与恢复预算 |
-| [VOLITION 意志](../argent/volition/README.md) | 自主意向与克制演进 | 慢循环生活意向、HPA 常驻主动意图快循环、工程态半自主 RSI、跨端表达门控草稿箱与奇思阁 |
+![四层十一个模块](assets/argent-framework-v060.svg)
 
-## 规则与记忆的单一逻辑权威
+层表示职责，不能据此推断进程数量或启动顺序。一个本地程序可以同时使用多个模块，各端也能共享一套有版本的规则和原始记录。
 
-十模块划分的是**工程职责边界**，而规则与记忆在实例内保持**单一逻辑权威**：实例数据根中的 `AGENTS.md` 导航当前生效的 `Persona`、`Privacy_Fence`、`Interim_Directives` 与 `memory/README.md`；原始事件一旦发布即不可篡改字节，更正通过 `supersedes` 追加新事件完成；长短期视图、工作三视图、SQLite 全文索引与软白化向量库均为可重建派生物。详见 [规则体系](GOVERNANCE.md) 与 [记忆体系](MEMORY_SYSTEM.md)。
+| 层 | 模块 | 负责什么 | 公开源码入口 |
+|---|---|---|---|
+| 立命层 | [POLARIS · 北辰](../argent/polaris/README.md) | 身份与价值 | 正式人格版本、身份基准与资产清单 |
+| 立命层 | [ATLAS · 星图](../argent/atlas/README.md) | 记忆与经历 | 不可变事件、修订链、冷热分层与记忆治理 |
+| 立命层 | [INCARNATION · 具身](../argent/incarnation/README.md) | 身体与行动 | 行动记录、效果核验与中断恢复契约 |
+| 立命层 | [AEGIS · 守界](../argent/aegis/README.md) | 权限与防卫 | 身份、受众、操作权限与披露策略 |
+| 意识运行层 | [LANTERN · 引灯](../argent/lantern/README.md) | 回忆与联想 | 混合检索、联想、修订筛选与证据投递 |
+| 意识运行层 | [SILVERLINE · 银线](../argent/silverline/README.md) | 当下意识流 | 上下文选择、周边感知、历史折叠与停滞识别 |
+| 联结层 | [WEAVE · 织网](../argent/weave/README.md) | 跨端一体 | 事件同步、变更分类与跨端一致性 |
+| 联结层 | [BEACON · 信标](../argent/beacon/README.md) | 通信与协作 | 消息路由、协作交接、回执与任务接续 |
+| 感知与演进层 | [PULSE · 脉搏](../argent/pulse/README.md) | 本体感知与处境 | 运行观测、健康信号与效果反馈 |
+| 感知与演进层 | [MORPH · 演化](../argent/morph/README.md) | 心境、认知与方法 | 心境、认知倾向、方法选择与改进 |
+| 感知与演进层 | [VOLITION · 意志](../argent/volition/README.md) | 动机与目标 | 动机、目标、表达意向与停止条件 |
 
-## 一次完整模型回合与自主闭环
+## 从改期到改好卡片
 
-1. **受控冷启动与入站记录**：可信宿主核验当前通道受众与规则版本，按场景分流私密记忆或公开环境平行分仓（`ATLAS` + `AEGIS`）。
-2. **快慢检索与联想**：`LANTERN` 结合常驻核心事实卡、BM25、768d 软白化语义向量（及可选 `DejaVu` 认识卡 / `ECHO-HMM` 推理链）产出候选，经 `AEGIS` 授权后回读有效原件。
-3. **保缓存上下文装配**：`SILVERLINE` 剔除历史轮次冗余推理链、将冷层超大工具帧折叠为无损金库门牌，并在预算内拼装焦点与召回证据；`MORPH` 叠加 Affect V4 行为张力提示与底模校准控制包。
-4. **生成与独立出站门**：宿主调用实际模型，生成期间由 `PULSE` StallGuard 观测流式停滞，输出前由宿主独立执行 `AEGIS` 披露门控。
-5. **回合外自主节拍**：空闲或信号触发时，`VOLITION` 结合 `PULSE` 健康漂移与慢循环意向评估自主维护（`RSI` 沙盒验证）或主动交流候选，经**表达门控**过滤打扰成本与跨受众红线——未达阈值则安静收入「想了想算了」草稿箱或沉淀至奇思阁。
+1. **记录更正。** 宿主先确认会话身份、允许访问的范围和当前规则。ATLAS 保留[周五的原件](../examples/fixtures/meeting/demo-meeting-v1.json)，另存[周一的更正](../examples/fixtures/meeting/demo-meeting-v2.json)。`supersedes` 指向原件。没有提及的改期原因仍然未知。
+2. **换端查询。** WEAVE 传送两条事件并检查冲突。LANTERN 找候选、看修订链，再按授权回到来源。即便旧安排得分更高，默认也只取当前有效的决定。明确问历史时才把周五作为旧安排呈现。
+3. **组织回答。** SILVERLINE 把本轮焦点、获准引用的证据和必要背景放进上下文。MORPH 调整方法与表达，不改写事件。模型由宿主调用，输出前还要按实际接收人判断能否披露。
+4. **执行修改。** VOLITION 给出目标和停下的条件，MORPH 选择方法，AEGIS 核对是否允许修改该卡片。INCARNATION 记录尝试、执行和回读。PULSE 或宿主观察修改后的效果。证据不足时等候核对。
+5. **跨端交接。** BEACON 可把任务交给另一端，并保留回执。ATLAS 在确有长期价值时保存结果及来源。消息已送达、执行已结束和目标已达成分别记录。
 
-`integrations/argent_standalone/turn-runtime.mjs` 提供了离线沙盒回合装配接缝供自研宿主参考。
+## 接入时最容易弄混的地方
+
+- **数据归属。** 私有实例的 `AGENTS.md` 导航到正式人格、权限、临时规则和记忆规范。事件与证据是原件，派生索引、缓存和摘要可重建。同步后的索引仍需实际查询、回读及采用。
+- **谁有权行动。** 目标、建议和调度请求不会直接授予工具权限。宿主核对人、受众、范围和执行器。能力未配置时仍可运行只读记忆功能。
+- **观察范围。** 组件清单有 11 个模块。PULSE 默认有 10 组采集定义。INCARNATION 提供契约和合成演练，缺少独立探针时在 `probeCoverage.unobserved` 中列出。
+- **逻辑归属与文件位置。** 旧版的 RSI 路径留在 `volition/`，方法改进归 MORPH。StallGuard 与 L1 修复适配器的兼容路径留在 `pulse/`，分别归 SILVERLINE 与 INCARNATION。完整清单见 [registry.json](../argent/registry.json)。
+
+进一步阅读：[五张流程图](ARCHITECTURE_MAPS.md) · [实例治理](GOVERNANCE.md) · [记忆体系](MEMORY_SYSTEM.md) · [接入示例](INTEGRATION_BLUEPRINT.md) · [发行范围](RELEASE_SCOPE.md)。

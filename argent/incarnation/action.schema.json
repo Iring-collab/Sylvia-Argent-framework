@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ARGENT INCARNATION · 单次动作与效果回执 v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id", "attempt_id", "goal", "criterion", "action", "target",
+    "executor", "authorization", "receipt", "readback", "effect", "outcome"
+  ],
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "optionalText": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+    "noResult": {
+      "properties": { "readback": { "type": "null" }, "effect": { "type": "null" } }
+    }
+  },
+  "properties": {
+    "task_id": { "$ref": "#/$defs/text" },
+    "attempt_id": { "$ref": "#/$defs/text" },
+    "goal": { "$ref": "#/$defs/text" },
+    "criterion": { "$ref": "#/$defs/text" },
+    "action": { "$ref": "#/$defs/text" },
+    "target": { "$ref": "#/$defs/text" },
+    "executor": { "$ref": "#/$defs/optionalText" },
+    "authorization": { "enum": ["allowed", "denied", "unknown"] },
+    "receipt": { "enum": ["none", "claimed", "missing", "completed", "failed", "rolled_back"] },
+    "readback": { "$ref": "#/$defs/optionalText" },
+    "effect": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["baseline_ref", "observation_ref", "met"],
+      "properties": {
+        "baseline_ref": { "$ref": "#/$defs/text" },
+        "observation_ref": { "$ref": "#/$defs/text" },
+        "met": { "type": "boolean" }
+      }
+    },
+    "outcome": { "type": "string" }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/noResult",
+      "properties": { "receipt": { "const": "none" }, "outcome": { "const": "blocked" } },
+      "anyOf": [
+        { "properties": { "executor": { "type": "null" } } },
+        { "properties": { "authorization": { "enum": ["denied", "unknown"] } } }
+      ]
+    },
+    {
+      "properties": {
+        "executor": { "$ref": "#/$defs/text" },
+        "authorization": { "const": "allowed" }
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/noResult",
+          "properties": { "receipt": { "const": "claimed" }, "outcome": { "const": "claimed" } }
+        },
+        {
+          "$ref": "#/$defs/noResult",
+          "properties": { "receipt": { "const": "missing" }, "outcome": { "const": "reconcile" } }
+        },
+        {
+          "properties": {
+            "receipt": { "const": "failed" }, "readback": { "$ref": "#/$defs/text" },
+            "effect": { "type": "null" }, "outcome": { "const": "failed" }
+          }
+        },
+        {
+          "properties": {
+            "receipt": { "const": "rolled_back" }, "readback": { "$ref": "#/$defs/text" },
+            "effect": { "type": "null" }, "outcome": { "const": "rollback_verified" }
+          }
+        },
+        {
+          "properties": { "receipt": { "const": "completed" }, "readback": { "$ref": "#/$defs/text" } },
+          "oneOf": [
+            { "properties": { "effect": { "type": "null" }, "outcome": { "const": "await_effect" } } },
+            {
+              "properties": {
+                "effect": { "type": "object", "properties": { "met": { "const": false } } },
+                "outcome": { "const": "revise" }
+              }
+            },
+            {
+              "properties": {
+                "effect": { "type": "object", "properties": { "met": { "const": true } } },
+                "outcome": { "const": "achieved" }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

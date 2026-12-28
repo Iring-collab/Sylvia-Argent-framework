@@ -11,18 +11,18 @@ class TestCitationMetadata(unittest.TestCase):
     def test_memory_event_normalization_and_last_recorded_at(self):
         raw = {
             "provider": "events",
-            "record_id": "evt-2026-12-06-p181",
-            "reference": "events:evt-2026-12-06-p181",
-            "title": "P1-81 拆除 private_window",
+            "record_id": "demo-meeting-v2",
+            "reference": "events:demo-meeting-v2",
+            "title": "项目演示改期",
             "last_recorded_at": "2026-12-06T01:15:00Z",
-            "content": "Owner 决定拆除 private_window，保留基础鉴权边界。",
+            "content": "演示改到周一，取消周五的安排。",
         }
         cit = normalize_citation(raw)
         self.assertIsNotNone(cit)
         self.assertEqual(cit["source_type"], "memory")
-        self.assertEqual(cit["ref"], "events:evt-2026-12-06-p181")
+        self.assertEqual(cit["ref"], "events:demo-meeting-v2")
         self.assertEqual(cit["occurred_at"], "2026-12-06T01:15:00Z")
-        self.assertIn("拆除 private_window", cit["snippet"])
+        self.assertIn("演示改到周一", cit["snippet"])
 
     def test_past_chat_normalization(self):
         raw = {

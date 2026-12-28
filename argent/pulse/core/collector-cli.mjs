@@ -108,7 +108,7 @@ export async function runCollection(overrides = {}, { dryRun = false } = {}) {
     const persist = store.recordCollection(snapshot, { retention: cfg.retention });
     snapshot.telemetry = store.getStoreStats();
 
-    // Phase 3 (P1-98): 5-state signal machine -> L0 read-only diagnosis -> L1 approved whitelist -> T+1h/24h verify
+    // Phase 3: 5-state signal machine -> L0 read-only diagnosis -> L1 approved whitelist -> T+1h/24h verify
     const nowMs = snapshot.observedAtMs || Date.now();
     const signalEval = evaluateSignals(snapshot, store, { rules: [...DEFAULT_SIGNAL_RULES, ACP_WATCHDOG_SIGNAL_RULE], nowMs });
     store.setMeta('signal_engine_states', signalEval.nextStates, nowMs);
@@ -164,7 +164,7 @@ export async function runCollection(overrides = {}, { dryRun = false } = {}) {
       verifiedAnchors,
     };
 
-    // RSI Route A (P1-99): L1 verdicts -> meta-learning, L2 firing -> RSI queue, active L2-Auto rollouts -> T+1h/24h verify/rollback
+    // RSI Route A: L1 verdicts -> meta-learning, L2 firing -> RSI queue, active L2-Auto rollouts -> T+1h/24h verify/rollback
     try {
       const l1Meta = recordL1VerdictsToRsiLessons(cfg.root, verifiedAnchors, nowMs);
       const rsiIngested = ingestPulseSnapshotToRsiQueue(cfg.root, snapshot, { nowMs });

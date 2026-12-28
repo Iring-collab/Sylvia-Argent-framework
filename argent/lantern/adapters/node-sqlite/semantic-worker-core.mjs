@@ -55,7 +55,7 @@ export class SemanticClient {
     this.artifactFormat = 'none'
   }
 
-  /** Binary artifact lives beside the historical JSON path (P1-86 Phase 3). */
+  /** Binary artifact lives beside the historical JSON path. */
   _binaryPaths() {
     const base = /\.json$/i.test(this.artifactPath)
       ? this.artifactPath.replace(/\.json$/i, '')

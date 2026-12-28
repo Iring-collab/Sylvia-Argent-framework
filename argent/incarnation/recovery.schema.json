@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ARGENT INCARNATION · 恢复前离线核验 v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_ref", "target", "integrity", "authorization", "stopped",
+    "identity_anchors", "key_decisions", "outcome"
+  ],
+  "properties": {
+    "manifest_ref": { "type": "string", "pattern": "\\S" },
+    "target": { "type": "string", "pattern": "\\S" },
+    "integrity": { "enum": ["verified", "damaged", "unverified"] },
+    "authorization": { "enum": ["allowed", "denied", "unknown"] },
+    "stopped": { "type": "boolean" },
+    "identity_anchors": { "enum": ["verified", "missing", "conflict"] },
+    "key_decisions": { "enum": ["verified", "partial", "unverifiable"] },
+    "outcome": { "enum": ["reject", "read_only_review", "eligible"] }
+  },
+  "if": {
+    "properties": {
+      "integrity": { "const": "verified" },
+      "authorization": { "const": "allowed" },
+      "stopped": { "const": false }
+    }
+  },
+  "then": {
+    "if": {
+      "properties": {
+        "identity_anchors": { "const": "verified" },
+        "key_decisions": { "enum": ["verified", "partial"] }
+      }
+    },
+    "then": { "properties": { "outcome": { "const": "eligible" } } },
+    "else": { "properties": { "outcome": { "const": "read_only_review" } } }
+  },
+  "else": { "properties": { "outcome": { "const": "reject" } } }
+}

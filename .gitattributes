@@ -1,0 +1,4 @@
+# Bash in a Windows checkout and cross-host event byte checks require LF.
+* text=auto eol=lf
+*.png binary
+*.wasm binary

@@ -1,4 +1,4 @@
-"""WEAVE pure change-scope classification across all 10 ARGENT subsystems."""
+"""WEAVE pure change-scope classification across the eleven ARGENT subsystems."""
 import re
 
 ACTIONS = {
@@ -20,7 +20,7 @@ ORDER = tuple(ACTIONS)
 
 
 def scope(path: str):
-    if path == "argent/atlas/core/authority-layout.json":
+    if path in {"argent/atlas/core/authority-layout.json", "argent/registry.json"}:
         return "sync_runtime"
     if path.startswith("argent/atlas/memory/"):
         path = "memory/" + path[len("argent/atlas/memory/"):]
@@ -52,7 +52,7 @@ def scope(path: str):
         module = parts[1] if len(parts) > 1 else ""
         if module in {"polaris", "aegis", "morph"}:
             return "persona"
-        if module in {"atlas", "weave", "lantern", "silverline", "beacon", "volition"}:
+        if module in {"atlas", "weave", "lantern", "silverline", "beacon", "volition", "incarnation"}:
             return "sync_runtime"
         if module == "pulse":
             return "other_runtime"

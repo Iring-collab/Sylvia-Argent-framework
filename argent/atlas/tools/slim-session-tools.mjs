@@ -2,7 +2,7 @@
 // repo/argent/atlas/tools/slim-session-tools.mjs
 // ATLAS × SILVERLINE 存量与常态化冷层会话 frames.jsonl 无损瘦身、还原校验与备份回收工具
 //
-// 安全铁律（P1-91 + P1-93 + P1-95 ATLAS Memory Governance）：
+// 安全铁律（ATLAS Memory Governance）：
 //   1. 默认 dryRun=true（0 写盘）；
 //   2. apply=true 时：
 //      - 文件热写保护：nowMs - beforeStat.mtimeMs >= minIdleMs（默认 30min，防活跃会话并发写）；

@@ -35,7 +35,7 @@ async function stop(child){
   const timer=setTimeout(()=>child.kill('SIGKILL'),5000)
   try{await exit}finally{clearTimeout(timer)}
 }
-test('existing Host index → independent owner → read-only Host reconnect → rollback',{timeout:40000},async()=>{
+test('existing Host index → independent owner → read-only Host reconnect → rollback',{skip:process.platform==='win32'&&'Requires POSIX permissions and Unix sockets. Run under Linux or WSL.',timeout:40000},async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'p164-owner-'))
   const repoRoot=path.join(tmp,'repo'),dataRoot=path.join(tmp,'runtime')
   const atlas=path.join(repoRoot,'argent/atlas/memory'),core=path.join(repoRoot,'argent/atlas/core')
@@ -48,7 +48,7 @@ test('existing Host index → independent owner → read-only Host reconnect →
     record_id:id,status:'active',type:'event',content}))
   event('original','originalfixture synthetic source')
   const cfg={repoRoot,dataRoot,includeLongTerm:true,includeShortTerm:true,
-    searchPersonalCollection:false,personalCollectionPath:'iring_memories',
+    searchPersonalCollection:false,personalCollectionPath:'personal_memories',
     recallSkipRefs:[],recallTopK:8}
   const socketPath=path.join(dataRoot,'recall.sock')
   const config=path.join(tmp,'owner.json')
@@ -76,7 +76,7 @@ test('existing Host index → independent owner → read-only Host reconnect →
     process.env.ARGENT_RECALL_SOCKET_OWNER='0'
     owner=spawn(process.execPath,[entry,'--config',config,'--run'],{stdio:'ignore'})
     await until(async()=>{if(owner.exitCode!==null)throw Error('owner exited');return (await ask(socketPath,'originalfixture')).hits?.some(h=>h.id==='original')})
-    const duplicate=spawnSync(process.execPath,[entry,'--config',config,'--run'],{timeout:5000})
+    const duplicate=spawnSync(process.execPath,[entry,'--config',config,'--run'],{skip:process.platform==='win32'&&'Requires POSIX permissions and Unix sockets. Run under Linux or WSL.',timeout:5000})
     assert.notEqual(duplicate.status,0)
     reader=new RetrievalIndex(cfg)
     assert.equal(reader.owner,false)

@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {SandboxHostBridge} from './host-bridge.mjs'
 
-test('native session capture, idempotence, source identity and restart with existing ATLAS writer',()=>{
+test('native session capture, idempotence, source identity and restart with existing ATLAS writer',{skip:process.platform==='win32'&&'Requires POSIX directory ownership and modes. Run under Linux or WSL.'},()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'argent-host-'))
   fs.writeFileSync(path.join(root,'.argent-host-fixture'),'p164-host-fixture-v1\n',{mode:0o600})
   let allowed=true,bridge

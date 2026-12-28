@@ -1,5 +1,5 @@
 /**
- * SILVERLINE W1-A (P1-76) · Portable read-only request projection trims (G1 prefix-cache-safe).
+ * SILVERLINE W1-A · Portable read-only request projection trims (G1 prefix-cache-safe).
  *
  * Design invariants (DeepSeek Prompt Cache + Host red-team verified):
  * 1. Strict ALLOWLIST for real-user boundary: only role === 'user' with no source

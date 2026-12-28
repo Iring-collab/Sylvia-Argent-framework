@@ -1,5 +1,5 @@
 /**
- * P1-64 non-Host turn seam. Local sandbox adapter, no listener or credential grant.
+ * non-Host turn seam. Local sandbox adapter, no listener or credential grant.
  * The trusted host supplies native messages, verified sources, a model adapter and
  * an AEGIS release decision. Conversation/model text is never authorization.
  * Reuse existing ARGENT domain code; do not persist derived prompt material.

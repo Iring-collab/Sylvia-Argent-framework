@@ -21,7 +21,9 @@ for root in "$A" "$B"; do
 done
 git init --quiet --bare --initial-branch=main "$REMOTE"
 git init --quiet --initial-branch=main "$SEED"
-git -C "$SEED" add argent/atlas/core/authority-layout.json argent/atlas/memory/events/.gitkeep
+# A WSL mount may expose every file as executable. Pin the demo's Git modes
+# without changing the source or weakening the authority-layout check.
+git -C "$SEED" add --chmod=-x -- argent/atlas/core/authority-layout.json argent/atlas/memory/events/.gitkeep
 git -C "$SEED" -c user.name="ARGENT demo" -c user.email="demo@local.invalid" commit -qm "Synthetic authority layout"
 git -C "$SEED" push -q "$REMOTE" main
 sync_events() {

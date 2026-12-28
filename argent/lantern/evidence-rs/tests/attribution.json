@@ -1,0 +1,130 @@
+[
+  {
+    "id": "stage_good",
+    "question": "星海剧场试点期价格是多少元？",
+    "document": "星海剧场试点价格为30元，正式期价格为90元。",
+    "role": "user",
+    "assessment": "直接",
+    "expected_fragment": "30元"
+  },
+  {
+    "id": "stage_wrong",
+    "question": "星海剧场试点期价格是多少元？",
+    "document": "星海剧场正式期价格为90元。",
+    "role": "user",
+    "assessment": "不足",
+    "expected_fragment": null
+  },
+  {
+    "id": "giver_good",
+    "question": "谁把星海样片发给小林？",
+    "document": "小张把星海样片发给小林。",
+    "role": "user",
+    "assessment": "直接",
+    "expected_fragment": "小张"
+  },
+  {
+    "id": "giver_reverse",
+    "question": "谁把星海样片发给小林？",
+    "document": "小林把星海样片发给小张。",
+    "role": "user",
+    "assessment": "不足",
+    "expected_fragment": null
+  },
+  {
+    "id": "giver_plan",
+    "question": "谁把星海样片发给小林？",
+    "document": "小张计划把星海样片发给小林。",
+    "role": "user",
+    "assessment": "需限定",
+    "expected_fragment": "计划"
+  },
+  {
+    "id": "giver_deny",
+    "question": "谁把星海样片发给小林？",
+    "document": "小张没有把星海样片发给小林。",
+    "role": "user",
+    "assessment": "不足",
+    "expected_fragment": null
+  },
+  {
+    "id": "time_good",
+    "question": "星海剧场哪年开业？",
+    "document": "星海剧场于2018年开业。",
+    "role": "user",
+    "assessment": "直接",
+    "expected_fragment": "2018"
+  },
+  {
+    "id": "time_wrong",
+    "question": "星海剧场哪年开业？",
+    "document": "星海剧场于2023年关闭。",
+    "role": "user",
+    "assessment": "不足",
+    "expected_fragment": null
+  },
+  {
+    "id": "port_good",
+    "question": "星海项目网关的端口是多少？",
+    "document": "星海项目网关的端口为8321。",
+    "role": "user",
+    "assessment": "直接",
+    "expected_fragment": "8321"
+  },
+  {
+    "id": "port_wrong",
+    "question": "星海项目网关的端口是多少？",
+    "document": "星海项目网关的测试说明已就绪。",
+    "role": "user",
+    "assessment": "不足",
+    "expected_fragment": null
+  },
+  {
+    "id": "actor_other",
+    "question": "小林喜欢什么饮料？",
+    "document": "小林：我在看书。\n小张：我喜欢喝乌龙茶这种饮料。",
+    "role": "user",
+    "assessment": "不足",
+    "expected_fragment": null
+  },
+  {
+    "id": "actor_good",
+    "question": "小林喜欢什么饮料？",
+    "document": "小林：我喜欢喝乌龙茶这种饮料。\n小张：我在看书。",
+    "role": "user",
+    "assessment": "直接",
+    "expected_fragment": "乌龙茶"
+  },
+  {
+    "id": "speaker_assistant",
+    "question": "我喜欢什么饮料？",
+    "document": "我喜欢喝乌龙茶这种饮料。",
+    "role": "assistant",
+    "assessment": "不足",
+    "expected_fragment": null
+  },
+  {
+    "id": "speaker_user",
+    "question": "我喜欢什么饮料？",
+    "document": "我喜欢喝乌龙茶这种饮料。",
+    "role": "user",
+    "assessment": "直接",
+    "expected_fragment": "乌龙茶"
+  },
+  {
+    "id": "status_proposed",
+    "question": "星海工作台什么时候正式启用？",
+    "document": "星海工作台计划于2027年5月正式启用。",
+    "role": "user",
+    "assessment": "需限定",
+    "expected_fragment": "计划"
+  },
+  {
+    "id": "status_actual",
+    "question": "星海工作台什么时候正式启用？",
+    "document": "星海工作台已于2026年1月正式启用。",
+    "role": "user",
+    "assessment": "直接",
+    "expected_fragment": "2026"
+  }
+]

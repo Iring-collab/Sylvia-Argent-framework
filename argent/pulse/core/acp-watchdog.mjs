@@ -1,5 +1,5 @@
 // repo/argent/pulse/core/acp-watchdog.mjs
-// PULSE x BEACON · ACP (acp:opencode) In-Flight Link Watchdog & Controlled Self-Wake Bridge (P2-25).
+// PULSE x BEACON · ACP (acp:opencode) In-Flight Link Watchdog & Controlled Self-Wake Bridge.
 //
 // Solves false-positive traps in naive ACP monitoring while requiring ZERO restarts of
 // argent-host.service or argent-workers.service (protecting local-gateway:7863) and ZERO edits

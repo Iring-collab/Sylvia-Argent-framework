@@ -1,4 +1,4 @@
-"""LANTERN W1-B (P1-77) · Portable, host-independent recall enrichment (R1 core).
+"""LANTERN · Portable, host-independent recall enrichment (R1 core).
 
 Combines three bounded mechanisms from ARGENT External Tech Borrowing Plan V0.3.9:
   - L2: Temporal clue extraction & gentle date-window boost (distinguishing occurred_at vs recorded_at; never drops undated semantic hits).
@@ -13,6 +13,7 @@ from datetime import date, timedelta
 import re
 from typing import Any
 
+_MAX_SOURCE_GROUP = 8
 DATE_YMD_RE = re.compile(r"\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b")
 DATE_MD_CN_RE = re.compile(r"(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]")
 DATE_MD_DASH_RE = re.compile(r"(?<!\d)(\d{1,2})-(\d{1,2})(?!\d)")
@@ -148,7 +149,7 @@ def _build_index_maps(index: dict[str, Any]) -> tuple[dict[str, dict[str, Any]],
         for src in entry.get("sources") or []:
             if isinstance(src, str):
                 s = src.strip()
-                if structured_ref_re.match(s) and s not in ("synthetic", "host-web", "telegram", "chatgpt", "antigravity"):
+                if structured_ref_re.match(s) and s not in ("synthetic", "dsh-web", "telegram", "chatgpt", "antigravity"):
                     source_buckets.setdefault("ref:" + s, []).append(rep_id)
         # Link sibling digest items from the exact same digest batch prefix.
         if rep_id.startswith("dsh-digest-batch-") and "-" in rep_id:
@@ -157,7 +158,7 @@ def _build_index_maps(index: dict[str, Any]) -> tuple[dict[str, dict[str, Any]],
 
     for bucket_ids in source_buckets.values():
         uniq = list(dict.fromkeys(bucket_ids))
-        if 2 <= len(uniq) <= 8:
+        if 2 <= len(uniq) <= _MAX_SOURCE_GROUP:
             for i in range(len(uniq) - 1):
                 link(uniq[i], uniq[i + 1])
 
@@ -173,6 +174,89 @@ def _build_index_maps(index: dict[str, Any]) -> tuple[dict[str, dict[str, Any]],
                     link(rid, newer)
 
     return active_by_id, adjacency, superseded_by
+
+
+def _candidate_index_maps(index: dict[str, Any], candidates: list[dict[str, Any]]):
+    """Limit edge work to one hop from any potential seed, before temporal ranking."""
+    active = index.get("active") or []
+    if not isinstance(active, list) or len(active) < 128 or not candidates:
+        return _build_index_maps(index)
+    keys = {rid for row in candidates for rid in row.get("record_ids") or ()}
+    if not keys or len(keys) > 1024:
+        return _build_index_maps(index)
+
+    # If most rows already point to these keys a projection just adds work.
+    # A sparse sample only chooses a builder. Both yield the same candidates.
+    try:
+        step = len(active) // 32
+        dense = sum(1 for row in active[::step][:32] if isinstance(row, dict)
+                    and (not keys.isdisjoint(row.get("related_records") or ())
+                         or not keys.isdisjoint(row.get("supersedes") or ())))
+        if dense >= 24:
+            return _build_index_maps(index)
+    except TypeError:
+        return _build_index_maps(index)
+
+    # Keep all active IDs for neighbor eligibility and last-row-wins lookup.
+    # Only a group's first ID can be linked by a source or digest batch.
+    by_id, sources, batches = {}, {}, {}
+    rows = []
+    for row in active:
+        if not isinstance(row, dict) or row.get("status", "active") != "active":
+            continue
+        ids = row.get("record_ids") or ()
+        if not ids:
+            continue
+        if not isinstance(ids, (list, tuple)):
+            return _build_index_maps(index)
+        for rid in ids:
+            if not isinstance(rid, str) or not rid:
+                return _build_index_maps(index)
+            by_id[rid] = row
+        rows.append(row)
+        if ids[0] in keys:
+            for src in row.get("sources") or ():
+                if isinstance(src, str):
+                    sources.setdefault(src.strip(), set())
+            if ids[0].startswith("dsh-digest-batch-"):
+                batches.setdefault(ids[0].rsplit("-", 1)[0], set())
+
+    # A ninth distinct representative proves a bucket is over the existing cap.
+    # Keep original row order. A row retained for any other reason is already
+    # visible to every bucket when the original builder runs below.
+    def keep(bucket, rep):
+        if bucket is None or len(bucket) > _MAX_SOURCE_GROUP or rep in bucket:
+            return False
+        bucket.add(rep)
+        return True
+
+    selected = []
+    try:
+        for row in rows:
+            ids = row["record_ids"]
+            if (not keys.isdisjoint(ids)
+                    or not keys.isdisjoint(row.get("related_records") or ())
+                    or not keys.isdisjoint(row.get("supersedes") or ())):
+                selected.append(row)
+                continue
+            rep = ids[0]
+            if (batches and rep.startswith("dsh-digest-batch-")
+                    and keep(batches.get(rep.rsplit("-", 1)[0]), rep)):
+                selected.append(row)
+                continue
+            if sources:
+                for src in row.get("sources") or ():
+                    if isinstance(src, str) and keep(sources.get(src.strip()), rep):
+                        selected.append(row)
+                        break
+        history = [row for row in index.get("history") or () if isinstance(row, dict)
+                   and (not keys.isdisjoint(row.get("record_ids") or ())
+                        or not keys.isdisjoint(row.get("superseded_by") or ()))]
+    except TypeError:
+        # Unhashable relation metadata is handled by the original type filters.
+        return _build_index_maps(index)
+    _, adjacency, updates = _build_index_maps({"active": selected, "history": history})
+    return by_id, adjacency, updates
 
 
 def _entry_date(entry: dict[str, Any]) -> date | None:
@@ -196,7 +280,7 @@ def enrich_ranked_candidates(
 ) -> dict[str, Any]:
     """Apply L2 temporal boost, L1/ECHO-G1 bounded 1-hop expansion, and AS2 update hints."""
     candidates = list(base_result.get("candidates") or [])
-    active_by_id, adjacency, superseded_by = _build_index_maps(index)
+    active_by_id, adjacency, superseded_by = _candidate_index_maps(index, candidates)
     time_clues = extract_time_clues(query, now_date=now_date)
     start_d = _parse_iso_date(time_clues["start"])
     end_d = _parse_iso_date(time_clues["end"])

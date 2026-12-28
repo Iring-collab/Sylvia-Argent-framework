@@ -55,6 +55,7 @@ test('ATLAS tool-vault roundtrip, dedup, O(1) offset read, and manifest-less fal
   assert.equal(fallbackGot.ok, true);
   assert.equal(fallbackGot.record.content, payload2);
 
+  vault.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -119,5 +120,6 @@ test('slimSessionFramesFile dry-run, apply, idempotency, 1:1 seq preservation, a
   assert.equal(rb.ok, true);
   assert.equal(fs.readFileSync(framesPath, 'utf8'), originalRaw);
 
+  vault.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 });

@@ -1,5 +1,5 @@
 // repo/argent/volition/rsi/diagnostician.mjs
-// RSI Route A (P1-99) · Deep Read-Only Evidence Bundle Builder.
+// RSI Route A · Deep Read-Only Evidence Bundle Builder.
 //
 // Upgrades beyond static regex L0 templates:
 //   - Signal-aware log mapping (prevents unrelated 429 lines from polluting KV-cache / stall diagnosis)

@@ -45,7 +45,7 @@ export const POLARITY = Object.freeze({
 });
 
 export const SACRED_EXEMPT_RE = new RegExp(
-  (POLICY.sacred_exempt_patterns || []).join('|') || '生日|全忆永不删',
+  (POLICY.sacred_exempt_patterns || []).join('|') || '生日|永久保留',
   'i'
 );
 
@@ -76,6 +76,13 @@ export function parsePrimitivesFromNote(note = '') {
       .map((s) => s.trim())
       .filter(Boolean);
   }
+  const awMatch = raw.match(/(?:^|[;\s])applicable_when=([^;\n]+)/i);
+  if (awMatch) {
+    out.applicableWhen = awMatch[1]
+      .split(/[|,，]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
   return out;
 }
 
@@ -86,6 +93,12 @@ export function encodePrimitivesNote(primitives = {}, baseNote = '') {
   if (primitives.memoryScope) parts.push(`memory_scope=${primitives.memoryScope}`);
   if (primitives.polarity) parts.push(`polarity=${primitives.polarity}`);
   if (primitives.slotKey) parts.push(`slot_key=${primitives.slotKey}`);
+  const aw = primitives.applicableWhen || primitives.applicable_when;
+  if (Array.isArray(aw) && aw.length > 0) {
+    parts.push(`applicable_when=${aw.join('|')}`);
+  } else if (typeof aw === 'string' && aw.trim()) {
+    parts.push(`applicable_when=${aw.trim()}`);
+  }
   const naw = primitives.notApplicableWhen || primitives.not_applicable_when;
   if (Array.isArray(naw) && naw.length > 0) {
     parts.push(`not_applicable_when=${naw.join('|')}`);
@@ -141,6 +154,7 @@ export function classifyMemoryPrimitives(record = {}, opts = {}) {
   const hasCondition = Boolean(
     rec.applicableWhen ||
       rec.applicable_when ||
+      noteMeta.applicableWhen ||
       rec.notApplicableWhen ||
       rec.not_applicable_when ||
       noteMeta.notApplicableWhen
@@ -166,28 +180,52 @@ export function classifyMemoryPrimitives(record = {}, opts = {}) {
   };
 }
 
+const CONDITION_DIMENSION_GROUPS = POLICY.condition_dimension_groups || {};
+const HYGIENE_SYSTEM_SESSION_PREFIXES = (POLICY.hygiene_system_session_prefixes || []).map((p) => String(p).toLowerCase());
+const HYGIENE_INJECTION_REGEXES = (POLICY.hygiene_injection_patterns || [])
+  .map((pat) => {
+    try { return new RegExp(pat, 'im'); } catch { return null; }
+  })
+  .filter(Boolean);
+const HYGIENE_TRANSCRIPT_REGEXES = (POLICY.hygiene_transcript_patterns || [])
+  .map((pat) => {
+    try { return new RegExp(pat, 'i'); } catch { return null; }
+  })
+  .filter(Boolean);
+const MULTI_SPEAKER_LINE_RE = /^(?:\[\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}(?::\d{2})?[^\]]*\]\s*|\[\d{1,2}:\d{2}(?::\d{2})?\]\s*)?(User|Assistant|System|Human|AI|QQ|TG|Telegram|群友(?:[·・][^\s:：]{1,20})?|助手|用户)\s*[:：]\s+\S+/i;
+
+function parseConditionArray(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map((x) => String(x).trim()).filter(Boolean);
+  return String(raw).split(/[|,，]/).map((x) => x.trim()).filter(Boolean);
+}
+
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function aliasMatchesText(alias, normText) {
+  const low = String(alias || '').trim().toLowerCase();
+  if (!low || !normText) return false;
+  if (/^[a-z0-9_.-]+$/.test(low)) {
+    const re = new RegExp(`(?:^|[^a-z0-9_-])${escapeRegExp(low)}(?:$|[^a-z0-9_-])`, 'i');
+    return re.test(normText);
+  }
+  return normText.includes(low);
+}
+
 export function evaluateNormativeCondition(record = {}, queryOrContext = '') {
   const rec = record || {};
   const noteMeta = parsePrimitivesFromNote(rec.note || '');
-  const rawExclusions =
-    rec.notApplicableWhen ??
-    rec.not_applicable_when ??
-    noteMeta.notApplicableWhen ??
-    null;
+  const exclusions = parseConditionArray(
+    rec.notApplicableWhen ?? rec.not_applicable_when ?? noteMeta.notApplicableWhen ?? null
+  );
+  const whitelists = parseConditionArray(
+    rec.applicableWhen ?? rec.applicable_when ?? noteMeta.applicableWhen ?? null
+  );
 
-  if (!rawExclusions) {
-    return { applicable: true, matchedExclusion: null };
-  }
-
-  const exclusions = Array.isArray(rawExclusions)
-    ? rawExclusions.map((x) => String(x).trim()).filter(Boolean)
-    : String(rawExclusions)
-        .split(/[|,，]/)
-        .map((x) => x.trim())
-        .filter(Boolean);
-
-  if (exclusions.length === 0) {
-    return { applicable: true, matchedExclusion: null };
+  if (exclusions.length === 0 && whitelists.length === 0) {
+    return { applicable: true, matchedExclusion: null, matchedDimension: null, reason: null };
   }
 
   let contextText = '';
@@ -208,14 +246,137 @@ export function evaluateNormativeCondition(record = {}, queryOrContext = '') {
 
   const normContext = contextText.toLowerCase();
   if (!normContext) {
-    return { applicable: true, matchedExclusion: null };
+    return { applicable: true, matchedExclusion: null, matchedDimension: null, reason: null };
   }
 
   for (const excl of exclusions) {
-    if (excl && normContext.includes(excl.toLowerCase())) {
-      return { applicable: false, matchedExclusion: excl };
+    const low = excl ? excl.toLowerCase() : '';
+    if (!low) continue;
+    const hit = (/^[a-z0-9_.-]+$/.test(low) && low.length <= 4)
+      ? aliasMatchesText(low, normContext)
+      : normContext.includes(low);
+    if (hit) {
+      return {
+        applicable: false,
+        matchedExclusion: excl,
+        matchedDimension: null,
+        reason: 'blacklist_exclusion',
+      };
     }
   }
 
-  return { applicable: true, matchedExclusion: null };
+  if (whitelists.length > 0 && CONDITION_DIMENSION_GROUPS && typeof CONDITION_DIMENSION_GROUPS === 'object') {
+    const allowedByDim = new Map();
+    for (const token of whitelists) {
+      const tokLow = token.toLowerCase();
+      for (const [dimension, members] of Object.entries(CONDITION_DIMENSION_GROUPS)) {
+        if (!members || typeof members !== 'object') continue;
+        for (const [memberKey, aliases] of Object.entries(members)) {
+          const allNames = [memberKey, ...(Array.isArray(aliases) ? aliases : [])];
+          const matched = allNames.some((name) => {
+            const nameLow = String(name || '').trim().toLowerCase();
+            if (!nameLow) return false;
+            return tokLow === nameLow || aliasMatchesText(nameLow, tokLow);
+          });
+          if (matched) {
+            if (!allowedByDim.has(dimension)) allowedByDim.set(dimension, new Set());
+            allowedByDim.get(dimension).add(memberKey);
+          }
+        }
+      }
+    }
+
+    for (const [dimension, allowedSet] of allowedByDim.entries()) {
+      const members = CONDITION_DIMENSION_GROUPS[dimension];
+      if (!members || typeof members !== 'object') continue;
+      let mentionedAllowed = false;
+      const mentionedSiblings = [];
+      for (const [memberKey, aliases] of Object.entries(members)) {
+        const allNames = [memberKey, ...(Array.isArray(aliases) ? aliases : [])];
+        const hit = allNames.some((name) => aliasMatchesText(name, normContext));
+        if (!hit) continue;
+        if (allowedSet.has(memberKey)) {
+          mentionedAllowed = true;
+        } else {
+          mentionedSiblings.push(memberKey);
+        }
+      }
+      if (mentionedSiblings.length > 0 && !mentionedAllowed) {
+        return {
+          applicable: false,
+          matchedExclusion: `applicable_when:${dimension}:${mentionedSiblings[0]}`,
+          matchedDimension: dimension,
+          reason: 'whitelist_sibling_mismatch',
+        };
+      }
+    }
+  }
+
+  return { applicable: true, matchedExclusion: null, matchedDimension: null, reason: null };
+}
+
+export function classifyFrameContentHygiene({ text = '', sessionId = '', role = '', type = '' } = {}) {
+  const rawText = String(text ?? '');
+  const sid = String(sessionId || '').trim().toLowerCase();
+  const normRole = String(role || '').trim().toLowerCase();
+  const normType = String(type || '').trim().toLowerCase();
+  const isInjectionMatch = HYGIENE_INJECTION_REGEXES.some((re) => re.test(rawText));
+
+  if (sid && HYGIENE_SYSTEM_SESSION_PREFIXES.some((prefix) => sid.startsWith(prefix))) {
+    if (normRole === 'user' || normType === 'user' || isInjectionMatch) {
+      return {
+        contentClass: 'injection',
+        reason: 'system_wrapper_session',
+        quarantineRecommended: true,
+      };
+    }
+  }
+
+  if (isInjectionMatch) {
+    return {
+      contentClass: 'injection',
+      reason: 'prompt_wrapper_or_injection_block',
+      quarantineRecommended: true,
+    };
+  }
+
+  const isSacredAppendOnly =
+    APPEND_ONLY_TYPES.has(normType) ||
+    SACRED_EXEMPT_RE.test(rawText);
+
+  if (!isSacredAppendOnly && rawText) {
+    const isAssistantTurn = normRole === 'assistant' || normType === 'assistant';
+    const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length >= 5) {
+      let transcriptHits = 0;
+      const speakers = new Set();
+      let speakerLines = 0;
+      for (const line of lines) {
+        if (HYGIENE_TRANSCRIPT_REGEXES.some((re) => re.test(line))) {
+          transcriptHits += 1;
+        }
+        const spMatch = MULTI_SPEAKER_LINE_RE.exec(line);
+        if (spMatch) {
+          speakerLines += 1;
+          speakers.add(spMatch[1].toLowerCase());
+        }
+      }
+      const hitTranscript = isAssistantTurn
+        ? transcriptHits >= 8
+        : (transcriptHits >= 5 || (speakerLines >= 5 && speakers.size >= 2));
+      if (hitTranscript) {
+        return {
+          contentClass: 'secondhand_transcript',
+          reason: 'pasted_log_or_transcript_dump',
+          quarantineRecommended: true,
+        };
+      }
+    }
+  }
+
+  return {
+    contentClass: 'dialogue',
+    reason: null,
+    quarantineRecommended: false,
+  };
 }

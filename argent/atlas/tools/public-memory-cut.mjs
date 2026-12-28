@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ATLAS · Public Memory True End-to-End Two-Level Cut / Detach Tool (P1-107 v2)
+ * ATLAS · Public Memory True End-to-End Two-Level Cut / Detach Tool (v2)
  *
  * Closes all 3 detachment gaps identified in architectural audit:
  *   1. Tombstone Gate (`argent-data/detached-public-scopes.json`) + Live Session Move:

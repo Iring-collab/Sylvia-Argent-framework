@@ -37,7 +37,7 @@ async function stop(p){
   const guard=setTimeout(()=>p.kill('SIGKILL'),3000)
   try{await done}finally{clearTimeout(guard)}
 }
-test('standalone module layout: real socket, exclusive owner, refresh, restart',{timeout:30000},async()=>{
+test('standalone module layout: real socket, exclusive owner, refresh, restart',{skip:process.platform==='win32'&&'Requires POSIX permissions and Unix sockets. Run under Linux or WSL.',timeout:30000},async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'p164-'))
   const repo=path.join(tmp,'repo'),runtime=path.join(tmp,'runtime')
   const atlas=path.join(repo,'argent/atlas/memory'),core=path.join(repo,'argent/atlas/core')
@@ -70,7 +70,7 @@ test('standalone module layout: real socket, exclusive owner, refresh, restart',
   }finally{await stop(other);await stop(p);fs.rmSync(tmp,{recursive:true,force:true})}
 })
 
-test('standalone semantic bridge: real candidate socket, current index hydration, lexical fallback',{timeout:30000},async()=>{
+test('standalone semantic bridge: real candidate socket, current index hydration, lexical fallback',{skip:process.platform==='win32'&&'Requires POSIX permissions and Unix sockets. Run under Linux or WSL.',timeout:30000},async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'p164-semantic-'))
   const repo=path.join(tmp,'repo'),runtime=path.join(tmp,'runtime')
   const atlas=path.join(repo,'argent/atlas/memory'),core=path.join(repo,'argent/atlas/core')

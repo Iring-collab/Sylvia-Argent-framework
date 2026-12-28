@@ -1,5 +1,5 @@
 // repo/argent/volition/rsi/engine.mjs
-// RSI Route A (P1-99) · Semi-Autonomous Recursive Self-Improvement Orchestrator.
+// RSI Route A · Semi-Autonomous Recursive Self-Improvement Orchestrator.
 //
 // Full lifecycle:
 //   queued -> diagnosing -> synthesizing -> sandbox_testing

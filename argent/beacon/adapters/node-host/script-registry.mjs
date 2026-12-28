@@ -1,5 +1,5 @@
 /**
- * P1-51 Script Registry / execution ledger.
+ * Script Registry / execution ledger.
  *
  * Scripts are deliberately an explicit allow-list, not "run this shell string".
  * A registry entry names a fixed executable, fixed argument vector, allowed

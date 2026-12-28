@@ -4,7 +4,7 @@ import {
   allocateTurnBudget, composeDerivedContext, decideRoomWorkDelivery,
 } from '../core/context-admission.mjs'
 
-const task = 'P1-62'
+const task = 'DEMO-62'
 const base = () => [
   { kind: 'recall', authorized: true, text: 'shared memory source' },
   { kind: 'focus', authorized: true, text: 'focus state', taskId: task,
@@ -34,7 +34,7 @@ test('cross-room notices remain even when same-room Working State is present', (
 })
 test('different task identifiers never trigger semantic suppression', () => {
   const arr = base().map(x => x.kind === 'focus'
-    ? { ...x, taskId: 'P2-78', noticeCount: 0 } : x)
+    ? { ...x, taskId: 'DEMO-78', noticeCount: 0 } : x)
   assert.ok(composeDerivedContext({ candidates: arr }).selected.some(x => x.kind === 'focus'))
 })
 test('unverified source and malicious extra form do not enter the package', () => {
@@ -61,7 +61,7 @@ test('duplicate source and duplicate bytes from separate sources are suppressed'
   const r = composeDerivedContext({ candidates: [
     { kind: 'recall', authorized: true, text: 'same facts' },
     { kind: 'recall', authorized: true, text: 'another recall' },
-    { kind: 'focus', authorized: true, text: 'same facts', taskId: 'P1-62', noticeCount: 1 },
+    { kind: 'focus', authorized: true, text: 'same facts', taskId: 'DEMO-62', noticeCount: 1 },
   ] })
   assert.deepEqual(r.selected.map(x => x.kind), ['recall'])
   assert.equal(r.reasons.duplicate_source, 1)
@@ -83,7 +83,7 @@ test('arbitrary source order cannot reallocate or change fixed priority', () => 
 test('verified task aliases suppress only the redundant focus anchor', () => {
   const r = composeDerivedContext({ candidates: [
     { kind: 'focus', authorized: true, text: 'task anchor',
-      taskId: 'P1-62', taskAliases: ['ws-focus'], noticeCount: 0, revisionKey: 'f-key' },
+      taskId: 'DEMO-62', taskAliases: ['ws-focus'], noticeCount: 0, revisionKey: 'f-key' },
     { kind: 'work', authorized: true, text: 'current work snapshot',
       taskId: 'ws-focus', revisionKey: 'w-key' },
   ] })

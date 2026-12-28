@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -17,7 +18,17 @@ class LocalAuthorityTests(unittest.TestCase):
             self.assertNotIn("content",hits[0])
             self.assertEqual(a.resolve(["events:demo-orchid"])["evidence"][0]["record_id"],"demo-orchid")
             self.assertEqual(a.resolve(["events:../../etc/passwd"])["evidence"],[])
-            self.assertEqual(a.persona("persona")["document"],"persona")
+            for key, expected in {
+                "persona": "argent/polaris/assets/persona/Persona_v1.0.md",
+                "privacy_fence": "argent/aegis/rules/Privacy_Fence.md",
+                "interim_directives": "argent/aegis/rules/Interim_Directives.md",
+            }.items():
+                doc = a.persona(key)
+                self.assertEqual(doc["document"], key)
+                self.assertEqual(Path(doc["path"]).as_posix(), expected)
+                self.assertEqual(doc["sha256"], hashlib.sha256((root/expected).read_bytes()).hexdigest())
+                with self.assertRaises(PermissionError):
+                    LocalAuthority(root).persona(key)
             self.assertEqual(a.resolve(["events:demo-orchid"],1)["evidence"],[])
             replacement={"record_id":"replacement","status":"active","content":"new synthetic event","supersedes":["demo-orchid"]}
             (root/"argent/atlas/memory/events/replacement.json").write_text(json.dumps(replacement),encoding="utf-8")

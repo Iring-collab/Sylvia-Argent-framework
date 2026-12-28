@@ -64,6 +64,12 @@ flowchart TD
 
 memory_sync/recall_v2.py 是指针检索示例；LANTERN 的 socket 适合可替换的索引服务。MCP 本地示例只开放指定目录，不是多用户 ACL。检索结果和模型上下文是不同阶段，不应向未经授权者公开候选 ID 或片段。
 
+### 有更正时如何组织证据
+
+先在可信宿主里核对能查的范围，再依据相关事件的 `supersedes` 建立修订关系。[修订筛选](../argent/lantern/core/effective-revision-gate.cjs) 过滤旧版，显式历史查询才携带旧状态。来源不足、出现分叉或循环时先核对原件。检索结果的顺序不能决定哪个版本生效。
+
+[条件规则与输入分类](../argent/atlas/core/memory-primitives.mjs) 区分适用场景和粘贴记录。[证据内核](../argent/lantern/evidence-rs/README.md) 可进一步限制内容、只投递引用或不投递。实际给模型的内容由宿主按受众组装，发出答案前还要独立检查输出权限。
+
 ## 5. 跨宿主同步
 
 源事件 → 明确授权的独立数据远端 → 其他端拉取/回读 → 更新派生索引 → 真实上下文加载 → 实际使用。WEAVE 的 sync.py 只负责已实现的事件 Git 传输；incremental_sync.py 根据变化生成任务并记录完成游标，不负责自动安装 Hook 或同步所有其他资料。治理文档、视图和原始档案的传输与备份由使用者明确配置，不能假设已同步。

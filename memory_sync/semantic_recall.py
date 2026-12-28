@@ -29,7 +29,7 @@ def _hash(raw):
 # 允许产物落后于现行源多少条。语义召回只产出候选 id、不做事实断言，因此
 # 「少收录了几条新记录」是可以接受且有界的降级；但「收录了已经不存在的记录」或
 # 「同一条记录内容变了」属于分歧，不是落后，一律拒绝。
-# 2026-12-01 Owner 同意放宽到允许落后并显式标注 partial。
+# 落后于当前来源时显式标注 partial。
 LAG_MIN = 50
 LAG_RATIO = 0.05
 
@@ -172,9 +172,7 @@ def _reusable_vector(raw, dimensions):
 def build_incremental(index, source_bytes, embed, model_id, previous):
     """增量构建：内容没变的条目复用旧向量，只对新增/改动条目做 embedding。
 
-    2026-12-06（P1-80 W2-C.1）：原来每次全量重建都要把 ~4096 条内容重新 embedding，
-    在 2 核 Host 上要 17 分钟，新增几条事件就把主机拖到 degraded。语义索引只是候选
-    检索，向量只取决于（模型, 文本），所以没改过的条目可以整段复用。
+    对于相同的模型与内容，复用已有语义向量可减少重新计算。
 
     复用键用**内容哈希**（source_map 的 value），不是 record_id：合并可能给同一条
     记忆换主 id，只要内容没变，向量仍然有效。同一哈希出现多条时取第一条。
@@ -472,11 +470,11 @@ def main():
     parser.add_argument("--encoder", choices=("auto", "onnx", "sentence"),
                         default="auto")
     parser.add_argument("--build", action="store_true")
-    # P1-86 Phase 3：默认写二进制（meta + .f32）；--format json 仅为兼容/回退。
+    # 默认写二进制（meta + .f32）；--format json 仅为兼容/回退。
     parser.add_argument("--format", choices=("binary", "json"), default="binary")
     parser.add_argument("--migrate", action="store_true",
                         help="Convert legacy JSON artifact to binary, keep JSON backup")
-    # P1-80 W2-C.1：只对新增/内容变化的条目 embedding，其余复用上次产物里的向量。
+    # 只对新增/内容变化的条目 embedding，其余复用上次产物里的向量。
     # 上次产物不可用或模型变了就由这里回退全量，不产出半成品。
     parser.add_argument("--incremental", action="store_true",
                         help="Reuse vectors for unchanged content")

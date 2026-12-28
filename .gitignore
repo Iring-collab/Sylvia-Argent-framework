@@ -6,7 +6,7 @@ __pycache__/
 venv/
 node_modules/
 
-# Rust build artifacts (optional always-on-intent native engine)
+# Rust build artifacts (optional native and WebAssembly engines)
 target/
 argent/volition/extensions/always-on-intent/bin/
 
@@ -15,6 +15,7 @@ argent/volition/extensions/always-on-intent/bin/
 .memory-sync/
 argent-data/
 private_memories/
+personal_memories/
 owner_memories/
 *.sqlite
 *.sqlite3
@@ -26,5 +27,7 @@ owner_memories/
 *.sock
 *.pid
 *.lock
+!argent/lantern/evidence-rs/Cargo.lock
+!argent/volition/extensions/always-on-intent/engine-rs/Cargo.lock
 .env
 *.local.json

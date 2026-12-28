@@ -335,6 +335,7 @@ export function collectLiveSignals(
       if (Array.isArray(volCfg.quietHoursCST) && volCfg.quietHoursCST.length === 2) {
         signals.quietHoursCST = volCfg.quietHoursCST;
       }
+      signals.zeroDailyMeansUnlimited = volCfg.zeroDailyMeansUnlimited === true;
       if (Number.isInteger(volCfg.maxSharesPerDay)) {
         signals.maxPerDay = volCfg.maxSharesPerDay;
       }
@@ -444,6 +445,29 @@ export function collectLiveSignals(
       } else if (ch === 'qq_private') {
         const entry = imMeta.qqC2c?.[key] || imMeta.qqC2c?.[key.toUpperCase()];
         if (entry?.paused === true) signals.channelPaused = true;
+      }
+    }
+  }
+
+  const imSettings = readJsonSafe(path.join(dataDir, 'im-channels-settings.json'), fsMod);
+  if (imSettings && imSettings.proactive && typeof imSettings.proactive === 'object') {
+    const pCfg = imSettings.proactive[ch];
+    if (pCfg && typeof pCfg === 'object') {
+      sourcesRead.push('im-channels-settings.json');
+      if (typeof pCfg.enabled === 'boolean') signals.proactiveEnabled = pCfg.enabled;
+      if (pCfg.quietEnabled === false) {
+        signals.quietHoursCST = [0, 0];
+      } else if (Array.isArray(pCfg.quietHoursCST) && pCfg.quietHoursCST.length === 2) {
+        signals.quietHoursCST = pCfg.quietHoursCST;
+      }
+      if (Number.isInteger(pCfg.maxPerDay) && pCfg.maxPerDay >= 0) {
+        signals.maxPerDay = pCfg.maxPerDay;
+      }
+      if (Number.isFinite(Number(pCfg.minOutboundGapMin)) && Number(pCfg.minOutboundGapMin) >= 0) {
+        signals.minOutboundGapMin = Number(pCfg.minOutboundGapMin);
+      }
+      if (Number.isFinite(Number(pCfg.recentChatCooldownMin)) && Number(pCfg.recentChatCooldownMin) >= 0) {
+        signals.recentChatCooldownMin = Number(pCfg.recentChatCooldownMin);
       }
     }
   }

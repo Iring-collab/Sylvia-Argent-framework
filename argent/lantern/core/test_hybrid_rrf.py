@@ -1,5 +1,5 @@
 import unittest
-from hybrid_rrf import (
+from argent.lantern.core.hybrid_rrf import (
     analyze_query_intent,
     build_contextual_header,
     classify_authority_tier,
@@ -9,14 +9,45 @@ from hybrid_rrf import (
 
 
 class TestLanternHybridRRF(unittest.TestCase):
+    def test_automatic_digest_authority_is_derived_even_in_events(self):
+        for ref, provider, record_id, kind in (
+            ("events:sv-digest-batch-20000101T0000-0123456789abcdef-1", "events", "", "episode"),
+            ("events:dsh-digest-batch-old", "events", "", "decision"),
+            ("", "events", "sv-digest-batch-new", "event"),
+        ):
+            with self.subTest(ref=ref, record_id=record_id):
+                p = classify_authority_tier({
+                    "reference": ref, "provider": provider, "record_id": record_id, "type": kind,
+                })
+                self.assertEqual(p["tier"], "L4_DERIVED_SUMMARY")
+                self.assertEqual(p["authority_rank"], 4)
+
+        for item, expected in (
+            ({"reference": "events:confirmed-episode", "provider": "events", "type": "episode"}, "L2_CONFIRMED_EVENT"),
+            ({"reference": "log:sv-digest-batch-raw", "provider": "raw", "type": "raw"}, "L1_PRIMARY_RAW"),
+            ({"reference": "dejavu:card", "provider": "dejavu"}, "L3_BELIEF_CARD"),
+            ({"reference": "m2_runtime:episode", "provider": "m2_runtime"}, "L4_DERIVED_SUMMARY"),
+        ):
+            with self.subTest(item=item):
+                self.assertEqual(classify_authority_tier(item)["tier"], expected)
+
+    def test_automatic_digest_fusion_envelope_remains_derived(self):
+        ref = "events:sv-digest-batch-test"
+        result = fuse_cross_provider_rrf({
+            "events": [{"reference": ref, "provider": "events", "type": "episode",
+                        "title": "记忆恢复", "score": 0.03}],
+        }, "记忆恢复", limit=3)
+        item = next(r for r in result["results"] if r["reference"] == ref)
+        self.assertEqual(item["provenance"]["tier"], "L4_DERIVED_SUMMARY")
+
     def test_bug2_events_vs_m2_scale_mismatch_fixed(self):
         query = "VOLITION health-source-migrated health.json blocked"
         buckets = {
             "events": [
                 {
-                    "reference": "events:antigravity-20261210-volition-health-source-migrated-and-blocked-archived",
+                    "reference": "events:demo-volition-health-source-migrated-and-blocked-archived",
                     "provider": "events",
-                    "record_id": "antigravity-20261210-volition-health-source-migrated-and-blocked-archived",
+                    "record_id": "demo-volition-health-source-migrated-and-blocked-archived",
                     "type": "decision",
                     "score": 0.0280488,
                 },
@@ -49,7 +80,7 @@ class TestLanternHybridRRF(unittest.TestCase):
         top = out["results"][0]
         self.assertEqual(
             top["reference"],
-            "events:antigravity-20261210-volition-health-source-migrated-and-blocked-archived",
+            "events:demo-volition-health-source-migrated-and-blocked-archived",
         )
         self.assertIn("entity_exact", top["rrf_channels"])
         self.assertEqual(top["provenance"]["tier"], "L2_CONFIRMED_EVENT")
@@ -187,14 +218,20 @@ class TestLanternHybridRRF(unittest.TestCase):
         self.assertEqual(hdr, "[2026-12-10 | src:events | type:decision | topic:RRF融合] 改成 7320")
 
     def test_high_df_project_stop_entities_filtered(self):
-        ents = extract_strong_entities(
-            "检查 argent-memory-mcp 和 argent-host 里 ArgentKernel 在 port:7310 的 custom-token",
-            opts={"highDfStopSet": ["custom-token"]},
-        )
+        # Synthetic CI intentionally does not carry the host's private policy.
+        # Exercise both default and per-call stop sets without importing it.
+        from unittest.mock import patch
+        with patch("argent.lantern.core.hybrid_rrf.HIGH_DF_STOP_SET", frozenset({
+            "argent-memory-mcp", "argent-host",
+        })):
+            ents = extract_strong_entities(
+                "检查 argent-memory-mcp 和 argent-host 里 DemoKernel 在 port:7310 的 custom-token",
+                opts={"highDfStopSet": ["custom-token"]},
+            )
         self.assertNotIn("id:argent-memory-mcp", ents)
         self.assertNotIn("id:argent-host", ents)
         self.assertNotIn("id:custom-token", ents)
-        self.assertIn("sym:argentkernel", ents)
+        self.assertIn("sym:demokernel", ents)
         self.assertIn("port:7310", ents)
 
     def test_zero_source_session_collateral_and_companion_protection_with_warning(self):
@@ -257,7 +294,7 @@ class TestLanternHybridRRF(unittest.TestCase):
         self.assertFalse(by_ref["events:same-session-other-topic"]["provenance"]["cascade_superseded"])
 
     def test_wave2_zscore_oov_dual_lock_and_normative_negative_routing(self):
-        from hybrid_rrf import build_contextual_header
+        from argent.lantern.core.hybrid_rrf import build_contextual_header
         self.assertEqual(build_contextual_header({"recorded_at": "2026-12-13", "provider": "events"}, "纯正文内容", for_embedding=True), "纯正文内容")
 
         buckets = {
@@ -294,6 +331,115 @@ class TestLanternHybridRRF(unittest.TestCase):
         )
         self.assertEqual(oov_out["gate"]["confidence"], "abstain")
         self.assertEqual(oov_out["gate"]["gate_reason"], "crag_oov_dual_lock_abstain")
+
+
+    def test_slot_promotion_chain_order_and_cross_scope_guard(self):
+        from argent.lantern.core.hybrid_rrf import recheck_supersession_post_rerank
+        # Old fact dominates 2 channels at Rank #1 + Strong Entity; bystanders sit at Rank #2..#4; new fact is buried at Rank #12 in 1 channel
+        events_list = [
+            {"reference": "events:v1-old", "provider": "events", "type": "decision", "recorded_at": "2026-08-01", "title": "旧配置 port:7100"},
+            *[{"reference": f"events:bystander-{i}", "provider": "events", "type": "episode", "recorded_at": "2026-10-01", "title": f"无关日常讨论 {i}"} for i in range(8)],
+            {"reference": "events:v2-mid", "provider": "events", "type": "decision", "recorded_at": "2026-10-15", "title": "过渡配置 7200"},
+            {"reference": "events:v3-new", "provider": "events", "type": "decision", "recorded_at": "2026-12-10", "title": "最新配置已迁往 7300"},
+        ]
+        m2_list = [
+            {"reference": "events:v1-old", "provider": "m2_runtime", "title": "旧配置 port:7100"},
+        ]
+        rules = [
+            {"old_ref": "events:v1-old", "new_ref": "events:v2-mid", "valid_until": "2026-10-15"},
+            {"old_ref": "events:v2-mid", "new_ref": "events:v3-new", "valid_until": "2026-12-10"},
+            {"old_ref": "events:priv-protected-scope", "new_ref": "events:pub-group-item", "valid_until": "2026-12-15", "scope": "public:qq_group:999"},
+        ]
+        events_list.insert(1, {
+            "reference": "events:priv-protected-scope",
+            "provider": "events",
+            "type": "decision",
+            "scope": "private_owner",
+            "recorded_at": "2026-09-01",
+            "title": "私聊专属配置不受公开群规则跨房间覆盖",
+        })
+        out = fuse_cross_provider_rrf({"events": events_list, "m2_runtime": m2_list}, "旧配置 port:7100 改哪了", limit=15, supersede_rules=rules)
+        refs = [r["reference"] for r in out["results"]]
+        self.assertEqual(refs[0], "events:v3-new")
+        self.assertTrue(out["results"][0].get("slot_promoted"))
+        self.assertLess(refs.index("events:v3-new"), refs.index("events:v2-mid"))
+        self.assertLess(refs.index("events:v2-mid"), refs.index("events:v1-old"))
+        priv_hit = next(r for r in out["results"] if r["reference"] == "events:priv-protected-scope")
+        self.assertEqual(priv_hit["provenance"]["lifecycle_status"], "active")
+
+        # Post-rerank low-score new_ref promotion over high-score bystander
+        ce_items = [
+            {"reference": "events:v1-old", "rerank_score": 0.96, "score": 0.96},
+            {"reference": "events:bystander-0", "rerank_score": 0.65, "score": 0.65},
+            {"reference": "events:v3-new", "rerank_score": 0.18, "score": 0.18},
+        ]
+        ce_out = recheck_supersession_post_rerank(ce_items, [{"old_ref": "events:v1-old", "new_ref": "events:v3-new", "valid_until": "2026-12-10"}])
+        self.assertEqual(ce_out[0]["reference"], "events:v3-new")
+
+        # public:* rule must NOT supersede an item with no explicit scope
+        from argent.lantern.core.hybrid_rrf import normalize_supersede_scope_bucket
+        self.assertEqual(normalize_supersede_scope_bucket("private"), "private_owner")
+        pub_out = fuse_cross_provider_rrf(
+            {"events": [{"reference": "events:no-scope-item", "title": "无 scope 记录", "recorded_at": "2026-10-01"}]},
+            "无 scope 记录",
+            limit=5,
+            supersede_rules=[{"old_ref": "events:no-scope-item", "new_ref": "events:pub-888", "valid_until": "2026-12-15", "audience": "public:qq_group:888"}],
+        )
+        self.assertEqual(pub_out["results"][0]["provenance"]["lifecycle_status"], "active")
+
+    def test_pack_tail_with_edge_pairs_golden_math_and_guards(self):
+        from argent.lantern.core.hybrid_rrf import pack_tail_with_edge_pairs
+
+        items = [
+            {"reference": "top:1", "score": 1.0, "supersede_depth": 0, "scope": "private_owner", "title": "锚点一 Alpha"},
+            {"reference": "top:2", "score": 0.95, "supersede_depth": 0, "scope": "private_owner", "title": "锚点二 Beta"},
+            {"reference": "top:3", "score": 0.92, "supersede_depth": 0, "scope": "private_owner", "title": "锚点三 Gamma"},
+            {"reference": "top:4", "score": 0.90, "supersede_depth": 0, "scope": "private_owner", "title": "锚点四 Delta"},
+            {"reference": "single:085", "score": 0.85, "supersede_depth": 0, "scope": "private_owner", "title": "孤立高分条 Epsilon"},
+            {"reference": "pair:A", "score": 0.81, "supersede_depth": 0, "scope": "private_owner", "title": "相连前句 Zeta"},
+            {"reference": "pair:B", "score": 0.64, "supersede_depth": 0, "scope": "private_owner", "title": "相连后句 Eta"},
+            {"reference": "cross:pub", "score": 0.88, "supersede_depth": 0, "scope": "public:qq_group:888", "title": "跨房间禁配"},
+            {"reference": "sup:old", "score": 0.89, "supersede_depth": 1, "scope": "private_owner", "title": "已废止禁配"},
+        ]
+        pair_edges = [
+            {"from": "pair:A", "to": "pair:B", "kind": "adjacent", "weight": 1.0},
+            {"from": "pair:A", "to": "cross:pub", "kind": "adjacent", "weight": 1.0},
+            {"from": "pair:A", "to": "sup:old", "kind": "adjacent", "weight": 1.0},
+        ]
+        packed, links = pack_tail_with_edge_pairs(items, limit=6, pair_edges=pair_edges)
+        refs = [r["reference"] for r in packed]
+        self.assertEqual(refs, ["top:1", "top:2", "top:3", "top:4", "pair:A", "pair:B"])
+        self.assertTrue(any(l["from"] == "pair:A" and l["to"] == "pair:B" and l["won"] for l in links))
+        self.assertFalse(any(l["to"] in ("cross:pub", "sup:old") for l in links))
+
+        locked, _ = pack_tail_with_edge_pairs(items, limit=5, pair_edges=pair_edges)
+        self.assertEqual([r["reference"] for r in locked], ["top:1", "top:2", "top:3", "top:4", "single:085"])
+
+    def test_monotonic_ppr_bridge_and_authority_floor(self):
+        from argent.lantern.core.hybrid_rrf import fuse_cross_provider_rrf
+
+        ppr_row = {"reference": "events:ppr_bridge_1", "title": "二跳桥接节点", "score": 0.18}
+        vec_fillers = [
+            {"reference": f"m2:filler:{i}", "title": f"无关填充 {i}", "score": 0.5 - i * 0.01}
+            for i in range(17)
+        ]
+
+        single_res = fuse_cross_provider_rrf(
+            {"ppr": [ppr_row]},
+            query="测试二跳桥接单调性",
+            limit=5,
+        )
+        dual_res = fuse_cross_provider_rrf(
+            {"ppr": [ppr_row], "vector": [*vec_fillers, {"reference": "events:ppr_bridge_1", "title": "二跳桥接节点", "score": 0.25}]},
+            query="测试二跳桥接单调性",
+            limit=5,
+        )
+
+        s_item = next(r for r in single_res["results"] if r["reference"] == "events:ppr_bridge_1")
+        d_item = next(r for r in dual_res["results"] if r["reference"] == "events:ppr_bridge_1")
+        self.assertTrue(s_item.get("ppr_bridge_normalized"))
+        self.assertTrue(d_item.get("ppr_bridge_normalized"))
+        self.assertGreater(d_item["score"], s_item["score"])
 
 
 if __name__ == "__main__":

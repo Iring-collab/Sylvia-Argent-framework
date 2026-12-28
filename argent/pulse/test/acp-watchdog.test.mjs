@@ -1,5 +1,5 @@
 // repo/argent/pulse/test/acp-watchdog.test.mjs
-// Comprehensive unit & negative-case tests for P2-25 ACP Link Watchdog & Controlled Self-Wake Bridge.
+// Comprehensive unit & negative-case tests for ACP Link Watchdog & Controlled Self-Wake Bridge.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

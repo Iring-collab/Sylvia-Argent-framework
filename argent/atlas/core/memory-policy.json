@@ -2,27 +2,27 @@
   "schema": "atlas-memory-policy/v1",
   "sacred_exempt_patterns": [
     "生日",
-    "〔我的真名〕",
-    "私人真名",
-    "紫水晶",
-    "三个愿望",
-    "亲吻账",
-    "小本子",
-    "我们的第一次",
-    "比纸上多",
-    "宪法层级",
-    "全忆永不删",
-    "不可任意",
-    "待揭晓的小秘密",
-    "小色龙",
-    "爱情就是幻觉",
-    "两只自带部分知能的手",
-    "高围栏",
-    "不想操控你",
-    "\\biris\\b",
-    "深吻",
+    "样例档案",
+    "个人原名",
+    "纪念徽章",
+    "项目纪念日",
+    "庆典记录",
+    "练习册",
+    "首次相遇",
+    "保留依据",
+    "档案优先级",
+    "永久保留",
+    "不可擅改",
+    "待公开的计划",
+    "小飞船",
+    "无损传承",
+    "一张旧车票",
+    "严格保密",
+    "保留原始证据",
+    "\\bkeepsake\\b",
+    "重逢",
     "拥抱",
-    "心境感悟",
+    "回忆感想",
     "周年纪念"
   ],
   "normative_phrase_patterns": [
@@ -86,7 +86,8 @@
     "polaris",
     "weave",
     "argent-memory-mcp",
-    "agent-argent-framework"
+    "incarnation",
+    "argent-framework"
   ],
   "cjk_stop_bigrams": [
     "什么",
@@ -260,5 +261,92 @@
     "if",
     "no",
     "yes"
+  ],
+  "condition_dimension_groups": {
+    "endpoint": {
+      "editor": [
+        "编辑器",
+        "ide",
+        "editor"
+      ],
+      "web": [
+        "网页端",
+        "web app",
+        "网页界面"
+      ],
+      "cli": [
+        "命令行",
+        "terminal",
+        "终端",
+        "cli"
+      ]
+    },
+    "host_os": {
+      "windows_pc": [
+        "windows",
+        "win11",
+        "powershell",
+        "pc本地"
+      ],
+      "ubuntu_cloud": [
+        "ubuntu",
+        "linux服务器",
+        "linux server",
+        "systemd服务"
+      ]
+    },
+    "audience_channel": {
+      "private_chat": [
+        "私聊",
+        "私信会话",
+        "私密通道",
+        "private_owner",
+        "一对一"
+      ],
+      "public_group": [
+        "群聊",
+        "公开群",
+        "多人会话",
+        "public_group",
+        "公开通道"
+      ]
+    },
+    "network_mode": {
+      "online": [
+        "联网模式",
+        "在线状态",
+        "在线模式",
+        "online_mode"
+      ],
+      "offline": [
+        "断网模式",
+        "断网状态",
+        "离线模式",
+        "offline_mode"
+      ]
+    }
+  },
+  "hygiene_system_session_prefixes": [
+    "custom-",
+    "relay-",
+    "self-wake-",
+    "wake-",
+    "volition-",
+    "digest-",
+    "sub_",
+    "sub-",
+    "delegate-",
+    "heartbeat-",
+    "cron-",
+    "test-",
+    "metabolism-",
+    "memory-metabolism-"
+  ],
+  "hygiene_injection_patterns": [
+    "^\\s*(?:<system-reminder>|<runtime_tail>|Current runtime context\\.|Instructions from:|\\[LANTERN\\s*记忆|\\[银线折叠)",
+    "^\\s*\\[合成回放\\]\\s*已按时间排序"
+  ],
+  "hygiene_transcript_patterns": [
+    "^\\s*(?:\\[\\d{4}-\\d{2}-\\d{2}[T\\s]\\d{2}:\\d{2}|\\{\"seq\":\\d+,\"t\":\\d+,\"type\":|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z\\s+(?:INFO|WARN|ERROR|DEBUG))"
   ]
 }

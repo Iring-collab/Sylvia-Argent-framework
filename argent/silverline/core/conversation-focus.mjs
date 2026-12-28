@@ -1,5 +1,5 @@
 /**
- * SILVERLINE 1.63 / P2-11 — source-backed, host-independent conversation focus.
+ * SILVERLINE 1.63 — source-backed, host-independent conversation focus.
  *
  * A room title is the primary TOPIC cue. A validated BEACON task anchor is
  * separate: a title never creates a todo, lease, execution grant or ownership.

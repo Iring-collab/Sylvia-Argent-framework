@@ -8,3 +8,5 @@
 - `core/asset-manifest.schema.json` & `core/asset-manifest.json`：治理与表达资产的元数据指针清单（显式标注 `source_of_truth`，公开示例一律为 `false`）。
 - `assets/persona/Persona.example.md`：虚构示例人格骨架。
 - `test/test_asset_manifest.py`：仅通过 Git tree 元数据校验清单完整性的只读测试。
+
+[Node 适配器](adapters/node-fs/governance-paths.mjs) 的 `declaredPersona(root)` 读取[实例入口示例](../../examples/starter/AGENTS.md)所示的版本声明。缺失、格式错误或出现多个不同的声明时返回 `null`。宿主还需复核文件内容和当前版本。

@@ -1,6 +1,6 @@
 // repo/argent/atlas/core/tool-vault.mjs
 // ATLAS 纯 Node.js 工具原文压缩分卷库（SQLite WAL 索引 + 跨进程写锁 + 独立可自解释 gzip 分卷）
-// P1-93 (2026-12-11):
+// (2026-12-11):
 //   1. 索引从单体 manifest.json 升格为 vault-index.db（WAL），彻底消灭全量重写与并发覆盖；
 //   2. 严格不可变防碰撞：同 sessionId#callId 若出现不同 sha256 内容，自动附加内容哈希短后缀，绝不覆盖已有原文索引；
 //   3. 冷启动并发安全：先设 busy_timeout 再建表/切 WAL，冷库初始化串行受目录锁保护。

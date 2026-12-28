@@ -9,6 +9,7 @@ import path from 'node:path';
 
 import {
   SUBSYSTEM_IDS,
+  describeProbeCoverage,
   normalizeHealth,
   toLegacyHealth,
   worstHealth,
@@ -116,7 +117,16 @@ test('telemetry-store: WAL rollup, incident lifecycle, restart detection & pruni
   }
 });
 
-test('collector: isolated synthetic workspace yields all 10 subsystems cleanly', async () => {
+const registryUrl = new URL('../../registry.json', import.meta.url);
+
+test('missing registries and duplicate IDs do not imply full coverage', () => {
+  assert.equal(describeProbeCoverage(null), null);
+  assert.equal(describeProbeCoverage({subsystems: [{id: 'ATLAS'}, {id: 'ATLAS'}]}), null);
+  assert.deepEqual(describeProbeCoverage({subsystems: [{id: 'ATLAS'}]}, ['PULSE']),
+    {declared: 1, configured: 1, unobserved: ['ATLAS'], undeclared: ['PULSE']});
+});
+
+test('collector: built-in probes leave uninstrumented contracts visible', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-collect-test-'));
   try {
     fs.mkdirSync(path.join(root, 'repo/argent/polaris/assets/persona'), { recursive: true });
@@ -126,19 +136,35 @@ test('collector: isolated synthetic workspace yields all 10 subsystems cleanly',
     fs.mkdirSync(path.join(root, 'argent-data/pulse'), { recursive: true });
     fs.mkdirSync(path.join(root, 'argent-host/data'), { recursive: true });
 
-    fs.writeFileSync(path.join(root, 'repo/AGENTS.md'), 'persona: Persona_v1.0.md\n');
-    fs.writeFileSync(path.join(root, 'repo/argent/polaris/assets/persona/Persona_v1.0.md'), '# Persona v1.9\n');
-    fs.writeFileSync(path.join(root, 'repo/argent/polaris/assets/persona/Persona_v1.0.md'), '# Boot Card\n');
+    fs.writeFileSync(path.join(root, 'repo/AGENTS.md'), '旧版 Persona_v1.0.md\n- Persona：argent/polaris/assets/persona/Persona_v3.2.md\n');
+    fs.writeFileSync(path.join(root, 'repo/argent/polaris/assets/persona/Persona_v3.2.md'), '# Persona v3.2\n');
     fs.writeFileSync(path.join(root, 'repo/argent/aegis/rules/Privacy_Fence.md'), '# Fence\n');
     fs.writeFileSync(path.join(root, 'repo/argent/aegis/rules/Interim_Directives.md'), '# Interim\n');
     fs.writeFileSync(path.join(root, 'repo/argent/atlas/memory/events/e1.json'), '{"id":"e1"}');
     fs.writeFileSync(path.join(root, 'repo/argent/atlas/memory/short_term_memory.md'), '# short');
     fs.writeFileSync(path.join(root, 'repo/argent/atlas/memory/long_term_memory.md'), '# long');
 
+    const gateCode = path.join(root, 'repo/argent/volition/expression-gate');
+    fs.mkdirSync(gateCode, {recursive: true});
+    for (const file of ['gate-core.mjs', 'draft-box.mjs', 'adapters.mjs', 'gate-cli.mjs'])
+      fs.writeFileSync(path.join(gateCode, file), '// fixture');
+    fs.mkdirSync(path.join(root, 'argent-data/expression-gate/data'), {recursive: true});
+    fs.copyFileSync(registryUrl, path.join(root, 'repo/argent/registry.json'));
     const res = await runCollection({ root, svHealthUrl: 'http://127.0.0.1:1' }, { dryRun: false });
     assert.equal(res.ok, true);
     assert.equal(res.snapshot.schemaVersion, 2);
     assert.equal(res.snapshot.subsystems.length, 10);
+    assert.deepEqual(res.snapshot.probeCoverage,
+      {declared: 11, configured: 10, unobserved: ['INCARNATION'], undeclared: []});
+    assert.equal(res.snapshot.memory.coverage.events, 'available');
+    const polaris = res.snapshot.subsystems.find(sub => sub.id === 'POLARIS');
+    const file = polaris.components.find(c => c.id === 'polaris-persona-file');
+    assert.equal(file.state, 'verified');
+    assert.match(file.name, /v3\.2/);
+    assert.equal(polaris.layers.loaded, 'unknown');
+    assert.equal(polaris.layers.deployed, 'unknown');
+    const volition = res.snapshot.subsystems.find(sub => sub.id === 'VOLITION');
+    assert.ok(volition.metrics.find(m => m.key === 'gate_doctor_checks').value > 0);
     assert.deepEqual(res.snapshot.subsystems.map((s) => s.id), [...SUBSYSTEM_IDS]);
     assert.ok(fs.existsSync(path.join(root, 'argent-data/pulse/latest.json')));
     assert.ok(fs.existsSync(path.join(root, 'argent-data/pulse/pulse-telemetry.sqlite')));

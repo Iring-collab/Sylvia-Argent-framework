@@ -64,7 +64,7 @@ if (!Number.isSafeInteger(PORT) || PORT < 1024 || PORT > 65535) throw Error('inv
 const HOST = '127.0.0.1'
 const LEASE_MS = Number(process.env.RELAY_LEASE_MS ?? 300000) // 300s：headless 会话实测 60–240s
 const MAX_BODY = 64 * 1024
-// P1-51：脚本路径是可选能力；Phase 1 默认关闭，避免半实现的 script 任务入队。
+// 脚本路径是可选能力；Phase 1 默认关闭，避免半实现的 script 任务入队。
 // 普通咨询、状态核查与简单协作仍走 model + headless，不因没有脚本注册表而被挡住。
 const SCRIPT_ENABLED = false
 const BACKOFF = [15000, 60000, 300000, 900000, 3600000] // 15s,1m,5m,15m,1h
@@ -185,7 +185,7 @@ try { db.exec('ALTER TABLE message ADD COLUMN thread_id TEXT') } catch { /* 列�
    UI 上按 deleted_at 置灰并给「恢复」；已投递出去的副本收不回来，按钮只管本端显示。 */
 try { db.exec('ALTER TABLE message ADD COLUMN deleted_at TEXT') } catch { /* 列已存在 */ }
 
-// ── P1-51 执行分流 Schema ─────────────────────────────────────────────
+// ── 执行分流 Schema ─────────────────────────────────────────────
 // 生产库不自动改：未跑迁移脚本时 fail closed，避免新代码悄悄改生产表。
 // 隔离测试或已执行迁移的环境用 RELAY_AUTO_MIGRATE=1。
 const ROUTING_MESSAGE_COLUMNS = [
@@ -221,7 +221,7 @@ function ensureRoutingSchema() {
   if (missing.length && process.env.RELAY_AUTO_MIGRATE !== '1') {
     log('schema_migration_required', missing.join(','))
     console.error(
-      `relay-host: P1-51 schema migration required (${missing.join(',')}); set RELAY_AUTO_MIGRATE=1 only for a new isolated database`,
+      `relay-host: schema migration required (${missing.join(',')}); set RELAY_AUTO_MIGRATE=1 only for a new isolated database`,
     )
     process.exit(3)
   }
@@ -293,7 +293,7 @@ function postMessage(principal, payload) {
   // 收端消费器按白名单拒收，投递一路 retry 到 dead，服务端却以为自己收下了。
   if (!KINDS.has(kind)) return { code: 400, out: { error: 'invalid_kind', allowed: [...KINDS] } }
   if (body.length > MAX_BODY) return { code: 413, out: { error: 'body_too_large' } }
-  // P1-51：三个分流字段全无 = 旧消息；只要出现一个，就必须是完整契约。
+  // 三个分流字段全无 = 旧消息；只要出现一个，就必须是完整契约。
   // 不替发送端猜执行范围：model 缺 scope 直接 400；task+none 也在这里挡掉。
   const parsed = parseRouting({ ...payload, kind }, { scriptEnabled: SCRIPT_ENABLED })
   if (!parsed.ok) return { code: parsed.code ?? 400, out: { error: parsed.error, detail: parsed.detail } }
@@ -757,7 +757,7 @@ function discard(actor, payload) {
   return { code: 200, out: { discarded: true, id, recipient, was: row.state } }
 }
 
-// P1-51：Headless 在实际执行中发现必须生产权限/上下文时，不自己转发、不重复发任务；
+// Headless 在实际执行中发现必须生产权限/上下文时，不自己转发、不重复发任务；
 // 由宿主把同一条投递原地改成 production，Headless 下次查询就看不到它。
 function handover(identity, payload) {
   const { id, recipient, lease_id, reason } = payload ?? {}
@@ -1069,7 +1069,7 @@ const server = http.createServer(async (req, res) => {
       const r = fail(identity, await readBody(req))
       return send(res, r.code, r.out)
     }
-    // P1-51：Headless 真实需要生产权限/上下文时，由宿主原地转交；不允许自己重发。
+    // Headless 真实需要生产权限/上下文时，由宿主原地转交；不允许自己重发。
     if (req.method === 'POST' && p === '/relay/v1/handover') {
       const r = handover(identity, await readBody(req))
       return send(res, r.code, r.out)

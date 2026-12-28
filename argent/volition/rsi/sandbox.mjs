@@ -1,5 +1,5 @@
 // repo/argent/volition/rsi/sandbox.mjs
-// RSI Route A (P1-99) · Isolated Sandbox Patch Applicator & 5-Stage Hard Gate Verifier.
+// RSI Route A · Isolated Sandbox Patch Applicator & 5-Stage Hard Gate Verifier.
 //
 // Zero mutation on production files during verification:
 //   - Prefers `git worktree add --detach` for repo targets; transparently falls back to

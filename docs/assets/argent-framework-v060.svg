@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="818" viewBox="0 0 1320 818" role="img" aria-labelledby="title desc">
+<title id="title">ARGENT v0.6.0 · 四层十一个模块</title>
+<desc id="desc">立命层包含北辰、星图、具身和守界。意识运行层包含引灯和银线。联结层包含织网和信标。感知与演进层包含脉搏、演化和意志。</desc>
+<style>text{font-family:"Segoe UI","Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif} .en{font-family:Arial,"Liberation Sans",sans-serif}</style>
+<rect x="0" y="0" width="1320" height="818" rx="22" fill="#F7F9FD" stroke="none"/>
+<path fill="#5049B6" d="M63 28Q68 55 94 60Q68 65 63 92Q58 65 32 60Q58 55 63 28Z"/><path fill="#A39BEE" d="M89 21L92 31L102 34L92 37L89 47L86 37L76 34L86 31Z"/>
+<text x="111" y="73" font-size="39" font-weight="700" fill="#16213C" class="en" letter-spacing="2">ARGENT</text>
+<text x="316" y="72" font-size="28" font-weight="600" fill="#16213C" >银辉框架</text>
+<text x="1247" y="70" font-size="23" font-weight="500" fill="#50617C" text-anchor="end">四层架构   /   11 个模块</text>
+<rect x="36" y="106" width="1248" height="1" rx="0" fill="#D9DFED" stroke="none"/>
+<rect x="36" y="128" width="254" height="124" rx="14" fill="#F1EFFB" stroke="none"/>
+<path d="M0 -9 L8 -4 V5 L0 10 L-8 5 V-4 Z M-8 -4 L0 1 L8 -4 M0 1 V10" transform="translate(67 171) scale(1.13)" fill="none" stroke="#5945A9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="92" y="180" font-size="25" font-weight="650" fill="#5945A9" >立命层</text>
+<text x="56" y="222" font-size="19" font-weight="450" fill="#16213C" >定义身份和行动边界</text>
+<rect x="306" y="128" width="235.5" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="327" y="164" font-size="18" font-weight="700" fill="#5945A9" class="en" letter-spacing="1.2">POLARIS</text>
+<text x="326" y="200" font-size="25" font-weight="650" fill="#16213C" >北辰</text>
+<text x="326" y="231" font-size="19" font-weight="400" fill="#50617C" >身份与价值</text>
+<rect x="553.5" y="128" width="235.5" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="574.5" y="164" font-size="18" font-weight="700" fill="#5945A9" class="en" letter-spacing="1.2">ATLAS</text>
+<text x="573.5" y="200" font-size="25" font-weight="650" fill="#16213C" >星图</text>
+<text x="573.5" y="231" font-size="19" font-weight="400" fill="#50617C" >记忆与经历</text>
+<rect x="801" y="128" width="235.5" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="822" y="164" font-size="18" font-weight="700" fill="#5945A9" class="en" letter-spacing="1.2">INCARNATION</text>
+<text x="821" y="200" font-size="25" font-weight="650" fill="#16213C" >具身</text>
+<text x="821" y="231" font-size="19" font-weight="400" fill="#50617C" >身体与行动</text>
+<rect x="1048.5" y="128" width="235.5" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="1069.5" y="164" font-size="18" font-weight="700" fill="#5945A9" class="en" letter-spacing="1.2">AEGIS</text>
+<text x="1068.5" y="200" font-size="25" font-weight="650" fill="#16213C" >守界</text>
+<text x="1068.5" y="231" font-size="19" font-weight="400" fill="#50617C" >权限与防卫</text>
+<rect x="36" y="264" width="254" height="124" rx="14" fill="#EAF4FA" stroke="none"/>
+<path d="M-11 0 Q0 -15 11 0 Q0 15 -11 0Z M-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" transform="translate(67 307) scale(1.13)" fill="none" stroke="#1A648D" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="92" y="316" font-size="25" font-weight="650" fill="#1A648D" >意识运行层</text>
+<text x="56" y="358" font-size="19" font-weight="450" fill="#16213C" >决定此刻想起什么</text>
+<rect x="306" y="264" width="483" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="327" y="300" font-size="18" font-weight="700" fill="#1A648D" class="en" letter-spacing="1.2">LANTERN</text>
+<text x="326" y="336" font-size="25" font-weight="650" fill="#16213C" >引灯</text>
+<text x="326" y="367" font-size="19" font-weight="400" fill="#50617C" >回忆与联想</text>
+<rect x="801" y="264" width="483" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="822" y="300" font-size="18" font-weight="700" fill="#1A648D" class="en" letter-spacing="1.2">SILVERLINE</text>
+<text x="821" y="336" font-size="25" font-weight="650" fill="#16213C" >银线</text>
+<text x="821" y="367" font-size="19" font-weight="400" fill="#50617C" >当下意识流</text>
+<rect x="36" y="400" width="254" height="124" rx="14" fill="#E7F5F1" stroke="none"/>
+<path d="M-2 -4 H-6 A5 5 0 0 0 -6 6 H-2 M2 -4 H6 A5 5 0 0 1 6 6 H2 M-6 1 H6" transform="translate(67 443) scale(1.13)" fill="none" stroke="#136E65" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="92" y="452" font-size="25" font-weight="650" fill="#136E65" >联结层</text>
+<text x="56" y="494" font-size="19" font-weight="450" fill="#16213C" >让多个设备接得上</text>
+<rect x="306" y="400" width="483" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="327" y="436" font-size="18" font-weight="700" fill="#136E65" class="en" letter-spacing="1.2">WEAVE</text>
+<text x="326" y="472" font-size="25" font-weight="650" fill="#16213C" >织网</text>
+<text x="326" y="503" font-size="19" font-weight="400" fill="#50617C" >跨端一体</text>
+<rect x="801" y="400" width="483" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="822" y="436" font-size="18" font-weight="700" fill="#136E65" class="en" letter-spacing="1.2">BEACON</text>
+<text x="821" y="472" font-size="25" font-weight="650" fill="#16213C" >信标</text>
+<text x="821" y="503" font-size="19" font-weight="400" fill="#50617C" >通信与协作</text>
+<rect x="36" y="536" width="254" height="124" rx="14" fill="#FCF1E8" stroke="none"/>
+<path d="M-11 4 H-6 L-2 -7 L3 8 L7 -2 L11 -2" transform="translate(67 579) scale(1.13)" fill="none" stroke="#97471B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="92" y="588" font-size="25" font-weight="650" fill="#97471B" >感知与演进层</text>
+<text x="56" y="630" font-size="19" font-weight="450" fill="#16213C" >观察结果，调整方法</text>
+<rect x="306" y="536" width="318" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="327" y="572" font-size="18" font-weight="700" fill="#97471B" class="en" letter-spacing="1.2">PULSE</text>
+<text x="326" y="608" font-size="25" font-weight="650" fill="#16213C" >脉搏</text>
+<text x="326" y="639" font-size="19" font-weight="400" fill="#50617C" >本体感知与处境</text>
+<rect x="636" y="536" width="318" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="657" y="572" font-size="18" font-weight="700" fill="#97471B" class="en" letter-spacing="1.2">MORPH</text>
+<text x="656" y="608" font-size="25" font-weight="650" fill="#16213C" >演化</text>
+<text x="656" y="639" font-size="19" font-weight="400" fill="#50617C" >心境、认知与方法</text>
+<rect x="966" y="536" width="318" height="124" rx="14" fill="#FFFFFF" stroke="#D9DFED"/>
+<text x="987" y="572" font-size="18" font-weight="700" fill="#97471B" class="en" letter-spacing="1.2">VOLITION</text>
+<text x="986" y="608" font-size="25" font-weight="650" fill="#16213C" >意志</text>
+<text x="986" y="639" font-size="19" font-weight="400" fill="#50617C" >动机与目标</text>
+<rect x="36" y="686" width="1248" height="100" rx="16" fill="#16213C" stroke="none"/>
+<text x="62" y="727" font-size="22" font-weight="600" fill="#FFFFFF" >行动示例</text>
+<text x="62" y="760" font-size="18" font-weight="400" fill="#BECAE2" >更新会议卡</text>
+<text x="291" y="724" font-size="17" font-weight="700" fill="#BFC7FF" class="en" letter-spacing="1" text-anchor="middle">VOLITION</text>
+<text x="291" y="760" font-size="22" font-weight="550" fill="white" text-anchor="middle">确定目标</text>
+<path d="M379 736h26m-8 -8l8 8 -8 8" fill="none" stroke="#91A0BE" stroke-width="2.3" stroke-linecap="round"/>
+<text x="501" y="724" font-size="17" font-weight="700" fill="#BFC7FF" class="en" letter-spacing="1" text-anchor="middle">MORPH</text>
+<text x="501" y="760" font-size="22" font-weight="550" fill="white" text-anchor="middle">选择方法</text>
+<path d="M589 736h26m-8 -8l8 8 -8 8" fill="none" stroke="#91A0BE" stroke-width="2.3" stroke-linecap="round"/>
+<text x="711" y="724" font-size="17" font-weight="700" fill="#BFC7FF" class="en" letter-spacing="1" text-anchor="middle">AEGIS</text>
+<text x="711" y="760" font-size="22" font-weight="550" fill="white" text-anchor="middle">检查授权</text>
+<path d="M799 736h26m-8 -8l8 8 -8 8" fill="none" stroke="#91A0BE" stroke-width="2.3" stroke-linecap="round"/>
+<text x="921" y="724" font-size="17" font-weight="700" fill="#BFC7FF" class="en" letter-spacing="1" text-anchor="middle">INCARNATION</text>
+<text x="921" y="760" font-size="22" font-weight="550" fill="white" text-anchor="middle">执行并回读</text>
+<path d="M1009 736h26m-8 -8l8 8 -8 8" fill="none" stroke="#91A0BE" stroke-width="2.3" stroke-linecap="round"/>
+<text x="1131" y="724" font-size="17" font-weight="700" fill="#BFC7FF" class="en" letter-spacing="1" text-anchor="middle">PULSE</text>
+<text x="1131" y="760" font-size="22" font-weight="550" fill="white" text-anchor="middle">核对效果</text>
+</svg>

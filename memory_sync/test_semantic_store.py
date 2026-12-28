@@ -1,4 +1,4 @@
-"""P1-86 Phase 3: binary artifact storage tests (synthetic data only)."""
+"""binary artifact storage tests (synthetic data only)."""
 import json
 import math
 import struct

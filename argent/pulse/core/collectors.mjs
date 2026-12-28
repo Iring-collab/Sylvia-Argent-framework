@@ -1,13 +1,15 @@
 // repo/argent/pulse/core/collectors.mjs
-// Registry-driven unified 10-subsystem PULSE collector (POLARIS -> VOLITION).
+// Collect the configured probes and report gaps against the registry separately.
 // Produces a single authoritative snapshot consumed by MCP, argent-host UI, and VOLITION.
 // Zero third-party dependencies.
 
 import fs from 'node:fs';
 import path from 'node:path';
+import {declaredPersona} from '../../polaris/adapters/node-fs/governance-paths.mjs';
 import {
   PULSE_SCHEMA_VERSION,
   SUBSYSTEM_SPECS,
+  describeProbeCoverage,
   normalizeHealth,
   toLegacyHealth,
   worstHealth,
@@ -181,22 +183,13 @@ function classifyAffect(st, mt, nowMs) {
 function buildPolaris(ctx) {
   const { cfg, svHealth, syncWm } = ctx;
   const incidents = [];
-  const personaPath = path.join(cfg.repoDir, 'argent/polaris/assets/persona/Persona_v1.0.md');
-  const bootCardPath = path.join(cfg.repoDir, 'argent/polaris/assets/persona/Persona_v1.0.md');
-  const agentsPath = path.join(cfg.repoDir, 'AGENTS.md');
+  const persona = declaredPersona(cfg.repoDir);
+  const declaredVersion = persona?.version ?? 'unknown';
+  const pStat = persona ? statSafe(persona.path) : {isFile: false};
+  const pSha = pStat.isFile ? sha256File(persona.path) : null;
   const ltmPath = path.join(cfg.repoDir, 'argent/atlas/memory/long_term_memory.md');
 
-  const pStat = statSafe(personaPath);
-  const bStat = statSafe(bootCardPath);
-  const pSha = pStat.isFile ? sha256File(personaPath) : null;
-  let declaredVersion = 'unknown';
-  try {
-    const ag = fs.readFileSync(agentsPath, 'utf8');
-    const m = ag.match(/Persona_(v[\d.]+)\.md/);
-    if (m) declaredVersion = m[1];
-  } catch { /* ignore */ }
-
-  // Real active cold-start anchor lives inside long_term_memory.md ATLAS_ANCHOR block (hard cap 4500 chars)
+  // The starter can expose a bounded long-term anchor instead of a separate card.
   let anchorChars = null;
   try {
     const ltm = fs.readFileSync(ltmPath, 'utf8');
@@ -210,10 +203,10 @@ function buildPolaris(ctx) {
   const svLoadedPersona = svSlHealth?.personaLoaded === true;
 
   if (!pStat.isFile) {
-    incidents.push(makeIncident('POLARIS', 'persona-missing', 'crit', '正式人格原件缺失', '无法读取权威人格文件，各端人格选源将降级。', { component: 'Persona_v1.0.md' }));
+    incidents.push(makeIncident('POLARIS', 'persona-missing', 'crit', persona ? '正式人格原件缺失' : '未找到唯一的 Persona 声明', '检查实例 AGENTS.md 及对应的版本文件。', { component: persona?.name || 'AGENTS.md' }));
   }
   if (anchorChars != null && anchorChars > cfg.thresholds.bootCardHardMaxChars) {
-    incidents.push(makeIncident('POLARIS', 'ltm-anchor-over-cap', 'warn', `长期记忆常驻锚区超出 ${cfg.thresholds.bootCardHardMaxChars} 字窗`, `当前 ${anchorChars} 字，可能超出冷启动 4,500 字窗口。`, { component: 'long_term_memory.md' }));
+    incidents.push(makeIncident('POLARIS', 'ltm-anchor-over-cap', 'warn', `长期记忆常驻锚区超出 ${cfg.thresholds.bootCardHardMaxChars} 字窗`, `当前 ${anchorChars} 字，可能超出冷启动窗口。`, { component: 'long_term_memory.md' }));
   }
   if (svPersonaOk && svSlHealth && !svLoadedPersona) {
     incidents.push(makeIncident('POLARIS', 'sv-persona-unloaded', 'crit', 'argent-host 未加载正式人格', '主对话宿主未声明 personaLoaded=true，人格连续性有断裂风险。', { component: 'argent-host.service' }));
@@ -245,14 +238,6 @@ function buildPolaris(ctx) {
       health: anchorChars == null ? 'unobserved' : (anchorChars > cfg.thresholds.bootCardHardMaxChars ? 'attention' : 'ok'),
       detail: anchorChars != null ? `${anchorChars} / ${cfg.thresholds.bootCardHardMaxChars} 字 (${anchorPct}%)` : '未检测到锚区标记',
     },
-    {
-      id: 'polaris-boot-card',
-      name: '旧启动卡 (已退役归档)',
-      kind: 'artifact',
-      state: bStat.isFile ? 'retired' : 'absent',
-      health: 'ok',
-      detail: '2026-11-22 退役停注，核心条款已迁入 V1.9 / 长期锚区 / 纹理卡，仅保留只读原件',
-    },
   ];
 
   const metrics = [
@@ -264,12 +249,12 @@ function buildPolaris(ctx) {
     metric('persona_sync_commit', '同步水位提交', syncWm?.scopes?.persona?.commit?.slice(0, 8) || null, { group: 'sync', status: 'ok' }),
   ];
 
-  const health = worstHealth(components.filter((c) => c.id !== 'polaris-boot-card').map((c) => c.health));
+  const health = worstHealth(components.map((c) => c.health));
   return {
     id: 'POLARIS',
     health,
-    summary: health === 'ok' ? `正式人格 ${declaredVersion}（${pSha?.slice(0, 8)}）权威就绪 · 常驻锚区 ${anchorChars ?? '?'}/4500 字` : `人格层需关注（${incidents.map((i) => i.title).join('；') || health}）`,
-    layers: { source: pStat.isFile ? 'present' : 'missing', deployed: pStat.isFile ? 'present' : 'missing', loaded: svLoadedPersona ? 'present' : 'unknown' },
+    summary: health === 'ok' ? `正式人格 ${declaredVersion}（${pSha?.slice(0, 8)}）权威就绪 · 常驻锚区 ${anchorChars ?? '?'}/${cfg.thresholds.bootCardHardMaxChars} 字` : `人格层需关注（${incidents.map((i) => i.title).join('；') || health}）`,
+    layers: { source: pStat.isFile ? 'present' : 'missing', deployed: svLoadedPersona ? 'present' : 'unknown', loaded: svLoadedPersona ? 'present' : 'unknown' },
     components,
     metrics,
     incidents,
@@ -372,7 +357,7 @@ function buildAtlas(ctx) {
     cGovTimer,
     {
       id: 'atlas-governance-engine',
-      name: 'ATLAS 记忆治理四支柱 (P1-95)',
+      name: 'ATLAS 记忆治理四支柱',
       kind: 'artifact',
       state: govHealth?.status || 'unobserved',
       health: !govHealth ? 'unobserved' : (govHealth.ok ? (govAgeSec > 12 * 3600 ? 'behind' : 'ok') : 'attention'),
@@ -609,7 +594,7 @@ function buildLantern(ctx) {
 function buildSilverline(ctx) {
   const { cfg, systemd, processes, svHealth, powertools, nowMs } = ctx;
   const incidents = [];
-  const cSv = unitComponent(systemd.units, 'argent-host.service', 'argent-host Sanctuary 主宿主', { processes });
+  const cSv = unitComponent(systemd.units, 'argent-host.service', 'argent-host 主宿主', { processes });
   const cSlimTimer = unitComponent(systemd.units, 'argent-session-slim.timer', '冷会话瘦身定时器 (6h)', { kind: 'timer' });
   const cIdxTimer = unitComponent(systemd.units, 'argent-session-index.timer', '会话索引刷新定时器 (10m)', { kind: 'timer' });
   const wCtx = workerComponent(processes, 'context-usage-worker', '上下文水位采样 Worker', 'context-usage-worker.mjs', { dataDir: cfg.dataDir, logFile: 'context-usage-worker.log', nowMs });
@@ -984,8 +969,11 @@ const GATE_VALID_STATUSES = new Set(['simmering', 'reawakened', 'sent', 'promote
 const GATE_LEAK_KEY_RE = /"(?:draftText|restraintNote|targetId)"\s*:/;
 const GATE_SECRET_RE = /(?:\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._~+/-]{12,}|\d{8,11}:[A-Za-z0-9_-]{30,})\b|-----BEGIN\s+[A-Z ]*PRIVATE KEY-----)/;
 
-function probeExpressionGate(dataDir, nowMs) {
-  const gateDir = path.join(dataDir, 'expression-gate');
+function probeExpressionGate(cfg, nowMs) {
+  // Installed code and the writable ledger can live in separate roots.
+  const modern = path.join(cfg.repoDir, 'argent/volition/expression-gate');
+  const legacy = path.join(cfg.dataDir, 'expression-gate');
+  const gateDir = statSafe(modern).isDir ? modern : legacy;
   if (!statSafe(gateDir).isDir) {
     return {
       present: false,
@@ -1018,7 +1006,7 @@ function probeExpressionGate(dataDir, nowMs) {
   });
   const coreReady = missingCoreFiles.length === 0;
 
-  const gateDataDir = path.join(gateDir, 'data');
+  const gateDataDir = path.join(legacy, 'data');
   const dataReady = statSafe(gateDataDir).isDir;
   const ledgerPath = path.join(gateDataDir, 'drafts.jsonl');
   const indexPath = path.join(gateDataDir, 'index.json');
@@ -1317,7 +1305,7 @@ function buildVolition(ctx) {
   const r2Stalled = enabled === true && !paused && staleHours !== null && staleHours > cfg.thresholds.r2StaleHours;
   const intentionsCount = Array.isArray(vState?.intentions) ? vState.intentions.length : 0;
   const selfProposalsCount = Array.isArray(activeSelf?.recentProposals) ? activeSelf.recentProposals.length : 0;
-  const gate = probeExpressionGate(cfg.dataDir, nowMs);
+  const gate = probeExpressionGate(cfg, nowMs);
 
   const components = [
     wSelfWake,
@@ -1339,7 +1327,7 @@ function buildVolition(ctx) {
     },
     {
       id: 'volition-expression-gate',
-      name: '跨端表达门控与草稿箱 (P2-27)',
+      name: '跨端表达门控与草稿箱',
       kind: 'plugin',
       state: gate.state,
       health: gate.health,
@@ -1462,32 +1450,22 @@ function scanHygieneDrift({ cfg, systemd, interconnect }) {
       category: 'retired_endpoint',
       severity: 'info',
       title: `已退役端点仍留在心跳表：${r.endpoint} (${r.host || 'unknown'})`,
-      detail: `已离线 ${r.ageSeconds != null ? `${Math.round(r.ageSeconds / 3600)} 小时` : '长期'}；Host 运行时已清盘，建议从 heartbeat 表清理历史行。`,
+      detail: '实例配置将此端点列为已退役，但心跳表仍有记录。请核对配置及实际连接。',
     });
   }
-  const cf = readJsonSafe(path.join(cfg.repoDir, 'argent/lantern/core/core_facts.json'));
-  if (Array.isArray(cf?.facts)) {
-    for (const f of cf.facts) {
-      if (f && typeof f.fact === 'string' && /当前活跃三端为\s*Host/.test(f.fact)) {
-        items.push({
-          id: `hygiene:core_facts:${f.id || 'stale'}`,
-          category: 'stale_core_fact',
-          severity: 'info',
-          title: `核心事实卡 ${f.id || ''} 仍写着「活跃三端为 Host」`,
-          detail: '实际主宿主已切换为 argent-host，Host 运行时已清盘（P0-23），建议更新 core_facts.json。',
-        });
-      }
-    }
-  }
-  const pm = readJsonSafe(path.join(cfg.repoDir, 'argent/polaris/core/asset-manifest.json'));
-  const pPrimary = Array.isArray(pm?.assets) ? pm.assets.find((a) => a && a.asset_id === 'persona.primary') : null;
-  if (pPrimary && typeof pPrimary.path === 'string' && pPrimary.path.includes('v1.8')) {
+  const declaration = declaredPersona(cfg.repoDir);
+  const manifest = readJsonSafe(path.join(cfg.repoDir, 'argent/polaris/core/asset-manifest.json'));
+  const primary = Array.isArray(manifest?.assets)
+    ? manifest.assets.find(a => a?.asset_id === 'persona.primary' && a.source_of_truth === true)
+    : null;
+  if (declaration && typeof primary?.path === 'string' &&
+      path.posix.basename(primary.path) !== declaration.name) {
     items.push({
-      id: 'hygiene:polaris_manifest_v18',
+      id: 'hygiene:polaris_manifest_version',
       category: 'stale_manifest',
       severity: 'info',
-      title: 'POLARIS asset-manifest.json 仍指向旧人格 v1.8',
-      detail: 'AGENTS.md 与运行端已切至 v1.9，建议同步更新 asset-manifest.json 与对应单测。',
+      title: '人格清单与当前声明版本不一致',
+      detail: '核对实例 AGENTS.md 的 Persona 声明和生效资产清单，不根据文件名猜测更新方向。',
     });
   }
   const logsDir = path.join(cfg.dataDir, 'logs');
@@ -1568,7 +1546,7 @@ export async function collectPulseSnapshot(overrides = {}, { storeStats = null, 
   const sockets = { recall: recallSock, embedding: embSock };
   const powertools = readPowertoolsWindow(cfg.svDataDir, { nowMs, windowHours: 24 });
   const relay = readRelayDbStats(cfg.relayDbPath, nowMs);
-  const interconnect = readInterconnectDb(cfg.interconnectDbPath, nowMs);
+  const interconnect = readInterconnectDb(cfg.interconnectDbPath, nowMs, cfg.retiredEndpoints);
   const backups = readBackupStatus(cfg.dataDir, nowMs, cfg.thresholds);
   const syncWm = readJsonSafe(path.join(cfg.dataDir, 'sync-watermarks.json'));
   const hygiene = scanHygieneDrift({ cfg, systemd, interconnect });
@@ -1675,13 +1653,13 @@ export async function collectPulseSnapshot(overrides = {}, { storeStats = null, 
 
   const endpoints = interconnect.endpoints.slice();
   if (!endpoints.some((e) => e.endpoint === 'argent-host') && svHealth.ok) {
-    endpoints.unshift({ endpoint: 'argent-host', state: 'online', online: true, acceptingTasks: true, host: 'sv-prod', pluginVersion: svHealth.data?.version || null, ageSeconds: 0 });
+    endpoints.unshift({ endpoint: 'argent-host', state: 'online', online: true, acceptingTasks: true, host: 'local-host', pluginVersion: svHealth.data?.version || null, ageSeconds: 0 });
   }
 
   const memory = {
     state: atlasSub?.health === 'ok' ? 'complete' : 'partial',
     coverage: {
-      events: 'verified',
+      events: statSafe(path.join(cfg.repoDir, 'argent/atlas/memory/events')).isDir ? 'available' : 'missing',
       long_term: statSafe(path.join(cfg.repoDir, 'argent/atlas/memory/long_term_memory.md')).isFile ? 'verified' : 'missing',
       short_term: statSafe(path.join(cfg.repoDir, 'argent/atlas/memory/short_term_memory.md')).isFile ? 'verified' : 'missing',
       episodes: (atlasSub?.metrics.find((m) => m.key === 'episodes')?.value || 0) > 0 ? 'verified' : 'missing',
@@ -1700,6 +1678,7 @@ export async function collectPulseSnapshot(overrides = {}, { storeStats = null, 
     reason: null,
     source: 'pulse-collector-v2',
     registryVersion: registry?.registry_version || null,
+    probeCoverage: describeProbeCoverage(registry),
     observedAt,
     observedAtMs: nowMs,
     collectMs: elapsedMs,

@@ -1,36 +1,41 @@
-# 源码发行清单 · 0.5.0
+# ARGENT v0.6.0 · 发行范围与迁移
 
-本版本提供 ARGENT 银辉框架**全部十个一级子模块**的公开通用核心源码、三套保留 MIT 声明的宿主级主动扩展、离线演练脚本与合成单元测试。本仓库为清洁单根快照，不保留旧过渡草案，不与私有生产库自动同步。
+本次公开快照按 2026 年 12 月 28 日的运行架构整理。源码包采用四层十一个模块，包含可独立使用的实现、宿主适配示例和可执行契约。实际运行需要使用者自己的数据、模型、权限和执行环境。
 
-## 十模块交付总表
+## 从 v0.5 升级
 
-| 模块 | 0.5.0 公开交付内容 |
+| 改动 | 接入方需要做什么 |
 |---|---|
-| **POLARIS** | 双语言治理路径解析（已移除退役 `Boot_Card`）、资产清单 Schema 与虚构人格示例 |
-| **AEGIS** | Python 宿主披露门控核心、Node 多通道受众/场景 fail-closed 隔离策略、双向脱敏与虚构隐私围栏模板 |
-| **ATLAS** | 唯一权威路径契约、三原语记忆物理锁（`normative` / `supersede` / `append_only`）、冷帧无损金库（SQLite WAL + gzip）、四支柱常态化治理与长期层保守代谢、公开环境平行分仓与两级一键切口、简洁单文件原始会话写入器 |
-| **WEAVE** | 十模块变更范围分类器、不可变事件写入与合并、Git 双向事件同步、不可变字节冲突守卫 |
-| **LANTERN** | 768d 自适应软白化中轴、跨源加权 RRF、Z-score + 2-gram OOV 门控、零词表置信崖联想二跳、头尾双段 ONNX 精排客户端、三源引用核验、冷启动核心事实卡、独立 SQLite 召回服务，以及 **DejaVu 3.0**（MIT）与 **ECHO-HMM**（MIT）扩展 |
-| **SILVERLINE** | 上下文准入与焦点提取、统一回合预算装配器、保 KV 缓存大工具/思考帧折叠摘要、历史推理链剔除、回合文件锁 |
-| **MORPH** | **Affect V4** 五维情绪动力学与 Deadzone L0–L3 行为张力投影、跨端情绪钩子护栏、证据门控长期倾向引擎、45D 基线与底模动态控制包编译器、脱敏校准示例 |
-| **PULSE** | 十模块健康探针、SQLite WAL 时序审计库、5 态迟滞信号引擎（含冷启动禁火）、L0 脱敏取证、L1 五动作白名单微修与熔断护栏、ACP 假活巡检器、流式 StallGuard |
-| **BEACON** | 投递重放状态分类、有界执行恢复预算、独立本地 Relay + Todo + Handoff 服务与轻量中文管理台、投递去重与三级 ACK 校验 |
-| **VOLITION** | 慢循环自主意向内核、工程态半自主 **RSI**（L3 物理红线 + 沙盒五门禁 + 自动回滚）、跨端表达欲阈值门控与「想了想算了」草稿箱、奇思阁（五格非任务灵感账本），以及 **常驻主动意图状态机 HPA v1.2**（MIT，Node 兼容引擎 + 可选 Rust 源码） |
+| 新增 [INCARNATION](../argent/incarnation/README.md) | 移除写死的模块数量。需要执行工具时，为每次尝试保留授权、回执、回读和效果依据。只做对话可先不接执行器。 |
+| [LANTERN](../argent/lantern/README.md) 增加修订判断、证据投递和二跳排序 | 提供完整相关修订链及已核验的来源。分叉、缺失与环路先处理冲突。可单独采用 JS 和 Python 部分，Rust 构建按需开启。 |
+| [SILVERLINE](../argent/silverline/README.md) 的周边感知与背景折叠 | 首步成功送达后再保存对应快照。后续只折叠相同背景，改口、新图和直接召回保留。 |
+| [BEACON](../argent/beacon/README.md) 的持续任务与 [VOLITION](../argent/volition/README.md) 的草稿状态 | 读取进度时区分暂停、结束和未取得进展。消费草稿的宿主要识别 `spoken`，避免把已在对话中说过的内容再次主动发出。 |
+| [PULSE](../argent/pulse/README.md) 的覆盖报告 | 查看 `probeCoverage`。10 组内置采集定义覆盖部分模块，缺探针时不能据此判断健康。`memory.coverage.events` 仅报告目录 `available` 或 `missing`。 |
+| [ATLAS](../argent/atlas/README.md) 的条件规则与来源分类 | 先确认本地词表与保留策略。示例词已改为虚构内容，升级框架时保留自己的策略文件和事件原件。 |
+| [WEAVE](../argent/weave/README.md) 的变更范围与本地 MCP 读路径 | 组件清单与具身目录纳入变更分类。模板实例按逻辑资产名解析，不要把实体路径再拼一遍。 |
 
-## 明确排除的内容（安全与隐私边界）
+PULSE 改为读取实例 `AGENTS.md` 的 `Persona` 声明，按 `retiredEndpoints` 配置判断哪些端点退役。仅存在一个同名文件或端点不能确定当前状态。
 
-- 任何真实个人身份信息、正式私有人格全文、私人对话原文、真实事件/剧集、核心事实卡实例数据、未发草稿箱与奇思阁真实记录。
-- 生产服务器路径、域名、OAuth/API 密钥、第三方中转路由配置、私有语音声线样本与云存储加密密钥。
-- 私库历史提交链、已废弃的早期多文件并发实验草案（如旧 `b4/`、旧 `recall.py` v1、旧 `Affect V2` 与旧版本增量补丁笔记）。
+独立检索适配器的个人资料目录示例统一为 `personal_memories/`，默认关闭检索。旧实例若显式启用该资料源，请在私有配置中保留自己的 `personalCollectionPath`。
 
-## 本地实机验证范围
+无需为本次演练迁移历史事件。升级已有宿主时，先在独立数据副本运行更正、同步和行动示例。生产实例自己的规则、索引路径及模型设置留在原处。
 
-本快照在发布前已通过以下自动化门禁实跑验证：
-1. `node tools/check-argent-registry.mjs`：十模块目录、注册表组件路径 100% 双向对齐，零旧版模块数口径残留。
-2. 全仓语法静态检查：全部 `.mjs` / `.js` 通过 `node --check`，全部 `.py` 通过 `python3 -m py_compile`。
-3. `npm test` 与 `npm run demo`：覆盖十模块、三套扩展及独立回合接缝的 Node 合成单测全绿。
-4. `python3 -m unittest`：覆盖 `tests/`、`memory_sync/`、`argent/*/` 与 `integrations/local_mcp/` 的 Python 单测全绿。
-5. `bash examples/run-memory-lifecycle.sh` 与 `bash examples/run-two-hosts.sh`：单机更正生命周期与双宿主裸 Git 同步演练实跑通过。
-6. 静态隐私与品牌中性化扫描：全仓零私人路径、零个人标识、零凭据泄漏，Markdown 内部相对链接 100% 可达。
+## 目录兼容
 
-自有代码采用 [Apache-2.0](../LICENSE) 许可；所含 MIT 扩展组件详见 [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。
+`argent/registry.json` 按职责标明主模块与协作模块。旧导入路径继续有效。
+
+| 路径 | 职责归属 |
+|---|---|
+| [volition/rsi/](../argent/volition/rsi/) | MORPH 负责改进方法，VOLITION 决定目标与停止条件 |
+| [pulse/core/stallguard.mjs](../argent/pulse/core/stallguard.mjs) | SILVERLINE 判断回合是否停滞，PULSE 记录观测 |
+| [pulse/core/l1-remediator.mjs](../argent/pulse/core/l1-remediator.mjs) | INCARNATION 执行获准的修复，PULSE 提供诊断和后续观测 |
+
+## 交付边界
+
+- [架构表](ARCHITECTURE.md) 列明全部模块。POLARIS 提供人格版本与资产选择，AEGIS 提供策略接口，MORPH 保留通用五维心境与方法评估实现。
+- 具身提供两份 JSON Schema、Node 参考实现、判定对照测试和一次本地文件操作。它没有接入真实设备、外部账户或自动恢复服务。持续任务组件不启动后台调度。
+- 可选 [Rust 证据库](../argent/lantern/evidence-rs/README.md) 和联想排序内核交付源代码与构建测试。其他实现仍使用各自的 Python、JavaScript 或既有扩展。没有预编译 Wasm 和运行实例的原生部署包。
+- 公开仓库不包含私人实例的正式人格、真实记忆、通道配置、凭据、私有服务、模型权重或在线运维环境。示例和夹具用于本地复现。
+- [验证指南](GETTING_STARTED.md#验证源码) 列出可以自行执行的命令，涵盖清单、文档、Node、Python、Rust、Wasm 和三个离线演练。
+
+核心按 [Apache-2.0](../LICENSE) 发行。DejaVu、ECHO-HMM 与 always-on-intent 保留 [MIT 扩展许可](../THIRD_PARTY_NOTICES.md)。

@@ -1,5 +1,5 @@
 /**
- * BEACON/PULSE Execution Budget & Structured Hand-back (P1-78 · AG1/AG5/AS4).
+ * BEACON/PULSE Execution Budget & Structured Hand-back (· AG1/AG5/AS4).
  *
  * Portable pure state machine (zero IO, zero network, zero model calls).
  * Complements existing PULSE StallGuardObserver and Host stallguard-stream

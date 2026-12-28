@@ -182,7 +182,7 @@ class OfflineSemanticTests(unittest.TestCase):
 
 
 class IncrementalBuildTests(unittest.TestCase):
-    """P1-80 W2-C.1：只对新增/变化条目 embedding，其余复用旧向量。"""
+    """只对新增/变化条目 embedding，其余复用旧向量。"""
 
     def test_reuses_unchanged_vectors_and_embeds_only_new(self):
         idx, raw = source()

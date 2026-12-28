@@ -1,5 +1,5 @@
 // repo/argent/volition/rsi/test/rsi.test.mjs
-// Comprehensive unit + integration + adversarial L3-redline tests for RSI Route A (P1-99).
+// Comprehensive unit + integration + adversarial L3-redline tests for RSI Route A.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

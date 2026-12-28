@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // repo/argent/volition/rsi/cli.mjs
-// Standalone CLI entry point for RSI Route A (P1-99).
+// Standalone CLI entry point for RSI Route A.
 //
 // Commands:
 //   --status                      Print read-only RSI queue, rollouts, and meta-learning summary

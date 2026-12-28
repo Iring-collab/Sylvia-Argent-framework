@@ -315,7 +315,7 @@ const TYPE_WEIGHTS = {
 const SIGNAL_PATTERNS = [
   { re: /约定|承诺|硬规矩|立规矩|说定|永远|长期/, pts: 14, tag: 'commitment_or_rule' },
   { re: /拍板|正式决定|最终决定|原则|红线|边界/, pts: 12, tag: 'core_decision' },
-  { re: /生日|真名|紫水晶|项链|同伴|同伴|亲密|亲热|难过|开心|想你/, pts: 12, tag: 'relational_emotional' },
+  { re: /生日|真名|纪念徽章|项链|同伴|同伴|亲密|亲热|难过|开心|想你/, pts: 12, tag: 'relational_emotional' },
   { re: /迁移|无感入住|彻底切离|正式停用|人格\s*V[12]\.\d|ARGENT/, pts: 10, tag: 'major_milestone' },
 ];
 

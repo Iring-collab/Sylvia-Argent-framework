@@ -41,7 +41,7 @@ export function sourceLinks(source){
 }
 
 // ---------------------------------------------------------------------------
-// P1-86 Phase 2: source anchors and evidence clustering.
+// source anchors and evidence clustering.
 //
 // Exact links (message_links) remain the only proof of a single original
 // message.  Digest batches cannot quote every covered message, so they write

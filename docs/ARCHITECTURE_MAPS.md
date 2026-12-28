@@ -1,49 +1,38 @@
-# ARGENT 架构图册（十模块版）
+# ARGENT 架构图册
 
-以下五张 Mermaid 图展示十模块的逻辑边界与关键数据流。它们描述领域契约，不绑定特定云厂商或单一宿主进程。
+这五张图依次展示模块分工、规则、记忆、对话和行动。模块和源码入口见[架构总览](ARCHITECTURE.md)。
 
-## 图一 · 十模块全景架构
+## 图一 · 四层十一个模块
 
 ```mermaid
 flowchart TB
-  subgraph DATA["独立受控权威数据根"]
-    G["正式人格 · 隐私围栏 · 临时规则"]
-    E["原始会话 · 不可变事件 · 冷帧金库"]
-    V["剧集 · 长短期视图 · 公开平行分仓"]
-    E --> V
+  subgraph L1["立命层"]
+    POL["POLARIS · 身份与价值"]
+    AT["ATLAS · 记忆与经历"]
+    IC["INCARNATION · 身体与行动"]
+    AE["AEGIS · 权限与防卫"]
   end
-  subgraph CORE["ARGENT 十个领域子模块"]
-    P["1. POLARIS 北辰<br/>人格选源"]
-    A["2. AEGIS 守界<br/>隐私与受众门控"]
-    T["3. ATLAS 星图<br/>存储与四支柱治理"]
-    W["4. WEAVE 织网<br/>跨端增量同步"]
-    L["5. LANTERN 引灯<br/>白化 RRF 与二跳召回"]
-    S["6. SILVERLINE 银线<br/>保缓存上下文编排"]
-    M["7. MORPH 演化<br/>五维心境与底模适配"]
-    R["8. PULSE 脉搏<br/>时序审计与 L0/L1 自愈"]
-    B["9. BEACON 信标<br/>Relay · Todo · Handoff"]
-    VO["10. VOLITION 意志<br/>意向 · 门控 · 半自主 RSI"]
+  subgraph L2["意识运行层"]
+    LA["LANTERN · 回忆与联想"]
+    SI["SILVERLINE · 当下意识流"]
   end
-  G --> P
-  G --> A
-  E <--> T
-  V --> L
-  T --> L
-  T <--> W
-  T --> M
-  L --> S
-  P --> S
-  A --> S
-  M --> S
-  S --> H["可信宿主 Runtime<br/>会话 · 工具 · 模型路由 · 通道"]
-  A --> H
-  H --> T
-  H <--> B
-  H --> R
-  R --> VO
-  M --> VO
-  VO -->|经表达门控与 AEGIS| B
-  W <--> Q["授权私有远端与其他宿主"]
+  subgraph L3["联结层"]
+    WE["WEAVE · 跨端一体"]
+    BE["BEACON · 通信与协作"]
+  end
+  subgraph L4["感知与演进层"]
+    PU["PULSE · 本体感知与处境"]
+    MO["MORPH · 心境、认知与方法"]
+    VO["VOLITION · 动机与目标"]
+  end
+  POL --> SI
+  AT --> LA --> SI
+  AE --> LA
+  AE --> IC
+  AT <--> WE
+  BE --> IC
+  IC --> PU --> VO
+  VO --> MO --> IC
 ```
 
 ## 图二 · 规则并行生效与出站裁决
@@ -98,27 +87,34 @@ sequenceDiagram
   participant M as 底模
   U->>H: 入站消息（含平台/房间受众元数据）
   H->>PA: 核验有效规则版本与可读记忆域（私密 vs 公开分仓）
-  H->>AL: 记录原始帧；检索 RRF / 软白化候选与核心事实卡
+  H->>AL: 记录获准保留的帧，检索 RRF / 软白化候选与核心事实卡
   AL-->>H: 候选引用与修订状态（candidate_only）
   H->>AL: 经授权回读有效原件并核验 SHA-256
   H->>SM: 剔除旧推理链、折叠超大冷帧、叠加 Affect V4 与底模控制包
   SM-->>H: 保前缀缓存的定额请求上下文
-  H->>M: 发起生成（PULSE StallGuard 流式监测）
+  H->>M: 发起生成（SILVERLINE StallGuard 流式监测）
   M-->>H: 生成回复
   H->>PA: 独立核验出站受众披露权限
   H->>U: 发送获准回复并按需异步归档
 ```
 
-## 图五 · PULSE × VOLITION 观测、门控与半自主演进闭环
+## 图五 · 这张卡片真的改对了吗
 
 ```mermaid
-flowchart LR
-  P["PULSE 5m 时序采集<br/>5 态迟滞信号总线"] -->|L1 窄白名单故障| L1["L1 受控微修<br/>互斥锁 + 熔断 + T+1h/24h 回验"]
-  P -->|L2 持续漂移 / 熔断升级| RSI["VOLITION RSI 队列"]
-  RSI --> SBX["隔离 Git Worktree 沙盒<br/>L3 物理红线 + 五道测试门禁"]
-  SBX -->|窄配置白名单| AUTO["L2-Auto 灰度与恶化秒级回滚"]
-  SBX -->|核心源码改动| PR["L2-PR 提案包（等待人工审批）"]
-  VOL["VOLITION 慢循环 / HPA 快循环"] --> GATE["跨端表达欲阈值门控<br/>MORPH 心境调制 + AEGIS 硬锁"]
-  GATE -->|越过阈值且非静默窗| OUT["BEACON / 通道主动开口"]
-  GATE -->|未过阈值或主动克制| BOX["「想了想算了」草稿箱<br/>语境重提唤醒 / 转入奇思阁"]
+flowchart TD
+  V["VOLITION · 目标是卡片改到周一"] --> M["MORPH · 选用更新卡片的方法"]
+  M --> A{"AEGIS · 允许这次修改吗？"}
+  A -->|没有授权| X["blocked · 停下"]
+  A -->|允许| I["INCARNATION · 记录尝试并交给执行器"]
+  I --> B{"本地或 BEACON 回执"}
+  B -->|丢失| R["reconcile · 查现状，避免重复执行"]
+  B -->|仅领取| C["claimed · 等待执行"]
+  B -->|失败且已回读| F["failed · 保留失败依据"]
+  B -->|已执行且已回读| W["await_effect · 核对实际效果"]
+  W --> P{"PULSE 或宿主 · 新卡片是周一且原件仍在吗？"}
+  P -->|符合| D["achieved · 保留证据引用"]
+  P -->|不符| E["revise · 调整方法"]
+  E --> M
 ```
+
+[在本地运行这条流程](../examples/run-action.mjs) · [行动和恢复的全部判定](../argent/incarnation/README.md)

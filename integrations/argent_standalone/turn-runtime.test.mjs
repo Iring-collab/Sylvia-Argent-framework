@@ -23,7 +23,7 @@ const gateCode=[
 const gate=privateContext=>JSON.parse(execFileSync(process.env.P164_PYTHON||'python3',
   ['-c',gateCode,privateContext?'private':'public'],{cwd:codeRoot,encoding:'utf8'}))
 
-test('non-Host turn: existing persona/context/MORPH/PULSE/AEGIS, durable native events and no replay',async()=>{
+test('non-Host turn: existing persona/context/MORPH/PULSE/AEGIS, durable native events and no replay',{skip:process.platform==='win32'&&'Requires POSIX directory ownership and modes. Run under Linux or WSL.'},async()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'p164-turn-'))
   fs.writeFileSync(path.join(root,'.argent-host-fixture'),'p164-host-fixture-v1\n',{mode:0o600})
   const baselinePath=path.join(root,'baseline.json')

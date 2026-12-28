@@ -1,5 +1,5 @@
 // repo/argent/pulse/test/pulse-phase3.test.mjs
-// Comprehensive unit + negative-case tests for PULSE Phase 3 (P1-98):
+// Comprehensive unit + negative-case tests for PULSE Phase 3:
 //   - 5-state signal machine & hysteresis
 //   - Cold-start baseline guard blocking Drift rules until history matures
 //   - Relay scope split (zero false positive on production/session)

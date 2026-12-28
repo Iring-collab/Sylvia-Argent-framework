@@ -1,6 +1,6 @@
 # 从零开始：建立自己的持续 AI 人格
 
-如果只是想让自己的 AI 在换会话后仍能接续之前的决定，不必部署全部十个模块。完整建设路线见 [构筑手册](CONSTRUCTION_MANUAL.md)，按需求选择模块见 [应用场景](USE_CASES.md)。先建立规则和记忆数据根，再逐步接入检索、模型、同步与协作。
+如果只是想让自己的 AI 在换会话后仍能接续之前的决定，只需先接入与记忆有关的部分。完整建设路线见 [构筑手册](CONSTRUCTION_MANUAL.md)，按需求选择模块见 [应用场景](USE_CASES.md)。先建立规则和记忆数据根，再逐步接入检索、模型、同步与协作。
 
 ## 第一步：理解最小实例
 
@@ -13,7 +13,15 @@ cd Sylvia-Argent-framework
 
 源码与数据分开。源码可以公开，自己的实例应留在本机受控目录或私有数据仓库。
 
-## 第二步：体验完整记忆生命周期（无 API Key）
+## 第二步：试一次会议改期
+
+只用 Node.js 就能运行下面的行动演练。脚本故意让旧记录排名靠前，选择有效更正，实际改一张临时卡片，再核对结果。最后打印“行动与回读演练通过”。详见[行动契约](../argent/incarnation/README.md)。
+
+```sh
+node examples/run-action.mjs
+```
+
+接下来可以用 Bash 和 Python 观察事件写入、查询和跨端更正的全过程。
 
 从源码根目录运行：
 
@@ -29,7 +37,7 @@ bash examples/run-memory-lifecycle.sh
 - 追加新事件；检查旧文件 SHA 不变，派生索引标记旧安排 superseded、新安排 active。
 - 从新的进程重新查询；只取当前版本，回读原文并核验源哈希。
 
-预期最后出现“记忆生命周期演练通过”，实际结果取决于本机运行。该脚本检查源码的记忆流程，不是完整生产验收，也没有调用模型。
+预期最后出现“记忆生命周期演练通过”。再运行 `bash examples/run-two-hosts.sh`，可以确认另一台模拟设备也查到周一。
 
 ## 第三步：创建自己的实例目录
 
@@ -73,10 +81,10 @@ mkdir -m 700 "$DATA_ROOT" && cp -R "$CODE_ROOT/examples/starter/." "$DATA_ROOT/"
 ```sh
 mkdir -p "$DATA_ROOT/memory/archive"
 cp "$CODE_ROOT/examples/fixtures/meeting/conversation.md" "$DATA_ROOT/memory/archive/demo-conversation.md"
-python "$CODE_ROOT/memory_sync/write_event.py" --root "$DATA_ROOT" --candidate "$CODE_ROOT/examples/fixtures/meeting/demo-meeting-v1.json"
-python "$CODE_ROOT/memory_sync/merge.py" --root "$DATA_ROOT"
-ARGENT_TRUSTED_PRIVATE=1 python "$CODE_ROOT/memory_sync/recall_v2.py" --root "$DATA_ROOT" --build
-ARGENT_TRUSTED_PRIVATE=1 python "$CODE_ROOT/memory_sync/recall_v2.py" --root "$DATA_ROOT" --query "项目演示"
+python3 "$CODE_ROOT/memory_sync/write_event.py" --root "$DATA_ROOT" --candidate "$CODE_ROOT/examples/fixtures/meeting/demo-meeting-v1.json"
+python3 "$CODE_ROOT/memory_sync/merge.py" --root "$DATA_ROOT"
+ARGENT_TRUSTED_PRIVATE=1 python3 "$CODE_ROOT/memory_sync/recall_v2.py" --root "$DATA_ROOT" --build
+ARGENT_TRUSTED_PRIVATE=1 python3 "$CODE_ROOT/memory_sync/recall_v2.py" --root "$DATA_ROOT" --query "项目演示"
 ```
 
 环境变量只表示操作者正在运行本地受控命令，**不是身份认证**。只在自己获授权的目录使用。查询返回候选 ID；随后按实际权限读取事件文件和原始证据。追加 v2 更正后重新 merge、build、query，即可验证当前版本。
@@ -96,3 +104,31 @@ ARGENT_TRUSTED_PRIVATE=1 python "$CODE_ROOT/memory_sync/recall_v2.py" --root "$D
 ## 接入后每天怎么用
 
 使用 [客户端指令模板](../examples/client-instructions.md) 与 [日常操作手册](OPERATOR_PLAYBOOK.md) 维护实例，按 [文件编制契约](FILE_CONTRACT.md) 管理版本和工作视图。两端接续可先运行 `bash examples/run-two-hosts.sh`，见 [多宿主接续](MULTI_HOST.md)。遇到问题先查 [故障排查](TROUBLESHOOTING.md)。人格倾向演化可后续按 [MORPH 六层设计](PERSONALITY_EVOLUTION.md) 接入。
+
+## 验证源码
+
+所有命令都在源码根目录执行。Node.js 22.13+ 和 npm 可检查清单、文档和可移植逻辑。完整回合的受控目录、原子存储与本地套接字依赖 POSIX。Windows 原生运行 `npm test` 会明确跳过六项这类测试，`npm run demo:action` 可以直接运行。完整验证请在 Linux 或 WSL 中执行以下命令。
+
+```sh
+npm test
+npm run demo
+npm run demo:action
+```
+
+完整 Python 测试需要 Git、Bash、Python 3.10+、Node.js 和支持 Draft 2020-12 的 `jsonschema`。可以用仓库外的虚拟环境安装。同步演练在本地创建 Git 仓库，不推送到 GitHub。
+
+```sh
+python3 -m venv "$HOME/.venvs/argent-dev"
+. "$HOME/.venvs/argent-dev/bin/activate"
+python3 -m pip install 'jsonschema>=4.18,<5'
+bash tools/test-python.sh
+```
+
+选用 Rust 时，在安装了 rustup 的环境执行以下命令。脚本覆盖证据投递、二跳联想和常驻意图扩展。首次下载目标与 Cargo 依赖需要联网，之后可以复用本机缓存。
+
+```sh
+rustup target add wasm32-unknown-unknown
+bash tools/test-native.sh
+```
+
+以上环境都准备好后也可用 `npm run test:all` 顺序跑三个测试套件。示例演练独立运行。Windows 用户建议在 WSL 中运行 Bash 脚本，实例数据目录应放在支持 Unix 文件权限的文件系统内。

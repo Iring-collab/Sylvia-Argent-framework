@@ -1,9 +1,9 @@
 # ARGENT 源码仓库工程入口
 
-本仓库是 **ARGENT 银辉框架（v0.5.0）** 的公开通用源码副本，不是任何运行中 AI 实例的私人权威数据根。请勿将本仓库中的合成示例人格、虚构隐私模板或单元测试夹具当作当前使用者的真实身份、记忆或授权依据。
+这是 ARGENT 银辉框架 v0.6.0 的公开源码。示例人格、隐私模板、事件和测试数据都属虚构，不能作为使用者的身份、记忆或授权依据。
 
-阅读与开发顺序：先读 `README.md`、`argent/registry.json`、`docs/ARCHITECTURE.md`、`docs/GOVERNANCE.md` 与 `docs/MEMORY_SYSTEM.md`。领域逻辑严格归集在 `argent/` 下的十个一级子模块（`POLARIS`、`AEGIS`、`ATLAS`、`WEAVE`、`LANTERN`、`SILVERLINE`、`MORPH`、`PULSE`、`BEACON`、`VOLITION`），外部运行宿主通过可替换适配器接入，严禁为单一宿主另立第二套记忆权威。
+先读 [首页](README.md)、[架构](docs/ARCHITECTURE.md) 与 [组件清单](argent/registry.json)。四层十一个模块按职责划分，目录兼容关系见 [发行说明](docs/RELEASE_SCOPE.md)。修改模块或组件时同步维护清单、模块说明与测试。运行 `npm test`，按改动范围运行 `npm run test:python`、`npm run test:native` 和离线演练。
 
-若要建立自己的实例，请将 `examples/starter/` 复制到仓库外的独立受控数据根（`0700` 权限），按 `docs/GETTING_STARTED.md` 编写自己的正式人格与隐私围栏。实例数据根内的 `AGENTS.md` 才是该实例运行时的冷启动导航入口。
+建立实例时按 [上手指南](docs/GETTING_STARTED.md) 将 `examples/starter/` 复制到源码仓库外的受控数据目录。该实例的 `AGENTS.md` 指向生效的人格、权限、临时规则和记忆规范。参见 [规则体系](docs/GOVERNANCE.md) 与 [记忆体系](docs/MEMORY_SYSTEM.md)。
 
-严禁向公开源码仓库写入真实私人记忆、正式人格原文、账号凭据或生产部署拓扑。修改模块目录或新增组件后，须同步更新 `argent/registry.json` 并通过 `npm test` 验证。
+用虚构数据复现问题。真实对话、实例人格、部署配置、凭据、日志和派生索引均留在各自的私有环境。

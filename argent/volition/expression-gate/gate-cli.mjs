@@ -94,7 +94,7 @@ function parseNowFlag(flags) {
 }
 
 function printUsage() {
-  console.log(`Agent Expression Gate CLI (P2-27 VOLITION × MORPH)
+  console.log(`Agent Expression Gate CLI (VOLITION × MORPH)
 
 用法:
   node gate-cli.mjs <command> [options]
@@ -114,7 +114,7 @@ function printUsage() {
               --id <draft_id> --status <reawakened|sent|archived|dismissed|promoted_to_cabinet> --reason "<理由>"
   note        给某条未发出的草稿追加复盘批注
               --id <draft_id> --text "<批注内容>" --author <agent|owner>
-  promote     将值得沉淀的草稿转入奇思阁 (P2-26)
+  promote     将值得沉淀的草稿转入奇思阁
               --id <draft_id> [--cabinet-dir <path>] --json
   stats       查看克制率、渠道分布与阈值校准建议
               --days 7 --json

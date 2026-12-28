@@ -1,5 +1,5 @@
 // repo/argent/volition/rsi/queue.mjs
-// RSI Route A (P1-99) · Candidate Queue, Immutable Experiment Ledger & Meta-Learning Lesson Store.
+// RSI Route A · Candidate Queue, Immutable Experiment Ledger & Meta-Learning Lesson Store.
 //
 // Single authoritative runtime state directory: `<root>/argent-data/volition/rsi/` (0700).
 // Files:

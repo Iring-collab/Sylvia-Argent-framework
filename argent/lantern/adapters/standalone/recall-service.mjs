@@ -1,5 +1,5 @@
 /**
- * P1-64 isolated standalone LANTERN lifecycle prototype.
+ * isolated standalone LANTERN lifecycle prototype.
  * Reuses the exact deployed-index algorithm and read-only socket contract.
  * Does not launch Host, change authoritative sources, or take its production socket.
  * Runtime code is under LANTERN; host mirror is not imported.

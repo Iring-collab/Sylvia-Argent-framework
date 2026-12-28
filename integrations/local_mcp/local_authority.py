@@ -11,9 +11,9 @@ from argent.polaris.core.governance_paths import governance_path
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,179}\Z")
 MAX_FILE = 1024 * 1024
 DOCS = {
-    "persona": "argent/polaris/assets/persona/Persona_v1.0.md",
-    "privacy_fence": "argent/aegis/rules/Privacy_Fence.md",
-    "interim_directives": "argent/aegis/rules/Interim_Directives.md",
+    "persona": "persona/Persona_v1.0.md",
+    "privacy_fence": "persona/Privacy_Fence.md",
+    "interim_directives": "persona/Interim_Directives.md",
 }
 
 class LocalAuthority:

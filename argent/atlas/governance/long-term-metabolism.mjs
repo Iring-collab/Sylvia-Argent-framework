@@ -1,7 +1,7 @@
 // repo/argent/atlas/governance/long-term-metabolism.mjs
 // ATLAS Memory Governance · 长期记忆保守新陈代谢引擎（Long-Term Metabolism）
 //
-// 核心原则（保守、绝不误忘、全忆永不删）：
+// 核心原则（保守、绝不误忘、永久保留）：
 //   1. 【锚区绝对免疫】：`<!-- ATLAS_ANCHOR_START -->` ... `<!-- ATLAS_ANCHOR_END -->` 内的常驻核心锚点
 //      永不自动退场、永不进入淘汰候选；引擎仅核验其是否稳居文件头部且落在冷启动注入预算（4,400 字符）内；
 //   2. 【核心情感与承诺硬豁免】：非锚定章节只要带 `<!-- ATLAS_PINNED -->` 或命中核心承诺/情感/宪法词表，

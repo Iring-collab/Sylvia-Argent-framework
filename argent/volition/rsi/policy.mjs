@@ -1,5 +1,5 @@
 // repo/argent/volition/rsi/policy.mjs
-// RSI Route A (P1-99) · Physical L3 Redline Guard & Semi-Auto L2 Tier Classifier.
+// RSI Route A · Physical L3 Redline Guard & Semi-Auto L2 Tier Classifier.
 //
 // Zero third-party dependencies. Pure deterministic policy enforcement.
 // IMMUTABLE INVARIANT:

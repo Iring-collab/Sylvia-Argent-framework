@@ -54,6 +54,7 @@ export const RESTRAINT_REASON_CODES = Object.freeze({
   CONSECUTIVE_BOT_TURNS: 'consecutive_bot_turns',
   GROUP_BURST_CAP: 'group_burst_cap',
   CHANNEL_PAUSED: 'channel_paused',
+  QQ_PASSIVE_WINDOW_EXPIRED: 'qq_passive_window_expired',
   PROACTIVE_DISABLED: 'proactive_disabled',
   UNKNOWN_CHANNEL_FAIL_CLOSED: 'unknown_channel_fail_closed',
   AEGIS_NON_SHAREABLE_TO_PUBLIC: 'aegis_non_shareable_to_public',
@@ -474,6 +475,10 @@ export function computeDisturbanceCost(profile, signals = {}, candidate = {}, no
     addBlock(RESTRAINT_REASON_CODES.CHANNEL_PAUSED, '该群聊或通道处于暂停发言状态');
   }
 
+  if (profile.id === 'qq_group' && signals?.qqPassiveWindowRequired === true && signals?.qqPassiveWindowOpen === false) {
+    addBlock(RESTRAINT_REASON_CODES.QQ_PASSIVE_WINDOW_EXPIRED, '该群当前的被动回复窗口已关闭');
+  }
+
   const quietRange = isValidQuietRange(signals?.quietHoursCST) ? signals.quietHoursCST : profile.quietHoursCST;
   if (inQuietHours(nowMs, quietRange)) {
     addBlock(RESTRAINT_REASON_CODES.QUIET_HOURS, `处于安静时段 (${quietRange[0]}:00-${quietRange[1]}:00 CST)`);
@@ -485,7 +490,12 @@ export function computeDisturbanceCost(profile, signals = {}, candidate = {}, no
   const sentToday = Number.isInteger(signals?.sentTodayOnChannel) && signals.sentTodayOnChannel >= 0
     ? signals.sentTodayOnChannel
     : 0;
-  if (sentToday >= maxPerDay) {
+  // Only opted-in Telegram DMs use zero as "unlimited". Other channels retain zero as a hard stop.
+  const dailyUnlimited = profile.id === 'tg_private' && signals?.zeroDailyMeansUnlimited === true &&
+    signals?.maxPerDay === 0;
+  const freeRhythm = dailyUnlimited && candidate?.origin === 'volition_runner' &&
+    signals?.minOutboundGapMin === 0 && signals?.recentChatCooldownMin === 0;
+  if (!dailyUnlimited && sentToday >= maxPerDay) {
     addBlock(RESTRAINT_REASON_CODES.DAILY_CAP, `已达今日主动上限 (${sentToday}/${maxPerDay})`);
   }
 
@@ -517,7 +527,7 @@ export function computeDisturbanceCost(profile, signals = {}, candidate = {}, no
     }
   }
 
-  if (Number.isSafeInteger(signals?.privateLifeNextSendAt) && nowMs < signals.privateLifeNextSendAt) {
+  if (!freeRhythm && Number.isSafeInteger(signals?.privateLifeNextSendAt) && nowMs < signals.privateLifeNextSendAt) {
     addBlock(
       RESTRAINT_REASON_CODES.PRIVATE_LIFE_COOLDOWN,
       '处于 private-life 冷却窗口内',
@@ -527,7 +537,7 @@ export function computeDisturbanceCost(profile, signals = {}, candidate = {}, no
 
   // S-06 long-silence outreach cap (private channels)
   if (
-    profile.silenceCap1 != null &&
+    !freeRhythm && profile.silenceCap1 != null &&
     Number.isSafeInteger(signals?.lastInteractiveHumanTurnAt) &&
     signals.lastInteractiveHumanTurnAt > 0 &&
     nowMs >= signals.lastInteractiveHumanTurnAt

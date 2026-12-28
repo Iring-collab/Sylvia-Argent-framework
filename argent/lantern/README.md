@@ -11,3 +11,9 @@
 - `adapters/node-sqlite/` & `adapters/standalone/`：基于内置 `node:sqlite` 与本地 Unix Socket 的独立召回守护服务。
 - `extensions/dejavu/`（MIT）：**既视感 3.0（DejaVu）** 认识卡常驻召回与 Arm-and-Fire 新会话一次性接续插件。
 - `extensions/echo-hmm/`（MIT）：**ECHO 图记忆 v2 与会话级 HMM** 隐状态驻留/转移追踪及 Top-1 推理链主动推送引擎。
+
+## 如何避免旧安排覆盖更正
+
+先按权限过滤来源，再从相关原件构建修订链。[修订筛选](core/effective-revision-gate.cjs) 的 `gateCandidates` 接收已有候选和完整的相关记录。需要追溯时显式启用 `includeHistory`。分叉、环路和找不到的修订目标会报错，不能用分数决定事实。
+
+[原件和覆盖核对](core/recall-board-guards.mjs) 提供字节核对和查询覆盖过滤。[联想引擎](core/lantern-resonance.mjs) 提供可选的二跳排序路径。[Rust / Wasm 证据库](evidence-rs/README.md) 说明如何在本地构建、在来源约束内组装内容并保留引用。

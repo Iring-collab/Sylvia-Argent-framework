@@ -3,7 +3,7 @@
  *
  * Regular sources: current Focus (+ associated Working State), recalled
  * memory, and bounded peripheral awareness of recent unindexed events.
- * Stallscan is NOT a regular source or reserved budget. PULSE StallGuard
+ * Stallscan is NOT a regular source or reserved budget. SILVERLINE StallGuard
  * may contribute a small, verified, one-shot recovery hint, and only at
  * a safe model continuation boundary.
  *

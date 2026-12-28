@@ -1,4 +1,4 @@
-"""Binary storage for the derived semantic recall artifact (P1-86 Phase 3).
+"""Binary storage for the derived semantic recall artifact.
 
 Layout, next to the historical ``semantic_recall.json`` path:
 
@@ -263,7 +263,7 @@ def _file_sha256(path):
 
 def put_vector(artifact_file, record_ids, vector, recorded_at=None,
                certainty=None, content_hash=None):
-    """Insert or update one record in place (P1-86 Phase 3 single-record path).
+    """Insert or update one record in place (single-record path).
 
     An existing record keeps its slot and only its 768-float row is rewritten;
     a new record is appended to the matrix and the small slot table grows.

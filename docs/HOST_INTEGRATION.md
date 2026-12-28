@@ -35,6 +35,8 @@ python integrations/local_mcp/init_demo.py /tmp/argent-demo-authority
 
 ## 2. 离线独立回合
 
+本例依赖 POSIX 私有目录权限，请在 Linux 或 WSL 运行。Windows 原生可运行 `node examples/run-action.mjs` 查看独立的行动示例。
+
 ```sh
 npm run demo
 ```

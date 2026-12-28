@@ -1,4 +1,4 @@
-// ATLAS × AEGIS · Public / Multi-Party Memory Scope, Identity & Boundary Contract (P1-107 v2)
+// ATLAS × AEGIS · Public / Multi-Party Memory Scope, Identity & Boundary Contract (v2)
 // Pure Node ESM, zero external dependencies.
 //
 // Single source of truth for:

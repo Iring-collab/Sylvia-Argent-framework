@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for LANTERN Wave 2 isotropy_frame (Python & stdlib fallback)."""
 
+import json
+import tempfile
 import sys
 import time
 import unittest
@@ -54,13 +56,17 @@ class TestIsotropyFrame(unittest.TestCase):
         self.assertAlmostEqual(frame_np["raw_mean_norm"], frame_py["raw_mean_norm"], places=3)
         self.assertAlmostEqual(frame_np["noise_std"], frame_py["noise_std"], delta=0.05)
 
-    def test_live_frame_projection_latency(self):
-        live_frame = Path(__file__).resolve().parents[3] / "memory" / "merged" / "semantic_recall.meta.json"
-        if not live_frame.is_file():
-            self.skipTest("live semantic_recall.meta.json not present")
-        rt = iso.load_isotropy_frame(live_frame)
+    def test_synthetic_frame_projection_latency(self):
+        # Exercise the packed metadata layout without reading a user's index.
+        vectors = self._make_anisotropic_vectors(n=18, dims=768)
+        data = {"isotropy_frame": iso.fit_isotropy_frame(vectors, noise_pairs=96)}
+        with tempfile.TemporaryDirectory() as root:
+            frame_file = Path(root) / "semantic_recall.meta.json"
+            frame_file.write_text(json.dumps(data), encoding="utf-8")
+            rt = iso.load_isotropy_frame(frame_file)
         self.assertIsNotNone(rt)
         self.assertEqual(rt.dimensions, 768)
+        self.assertEqual(len(rt.project(vectors[0])), 768)
         if iso.np is not None:
             vec = iso.np.ones(768, dtype=iso.np.float32) / (768.0 ** 0.5)
             # Warmup

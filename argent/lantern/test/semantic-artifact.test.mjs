@@ -1,5 +1,5 @@
 /**
- * P1-86 Phase 3: semantic artifact binary load / legacy JSON fallback.
+ * semantic artifact binary load / legacy JSON fallback.
  * Synthetic vectors only; no runtime memory or embedding socket is touched.
  */
 import assert from 'node:assert/strict'

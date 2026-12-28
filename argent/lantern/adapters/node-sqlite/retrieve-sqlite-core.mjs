@@ -11,7 +11,7 @@ const fp=s=>[s.dev,s.ino,s.size,s.mtimeMs,s.ctimeMs].join(':')
 const order=(a,b)=>a<b?-1:a>b?1:0
 const version='sqlite-recall/v4'
 export function dbPath(c){
-  const key=JSON.stringify([path.resolve(c.repoRoot),!!c.includeLongTerm,!!c.includeShortTerm,!!c.searchPersonalCollection,c.personalCollectionPath??'iring_memories',[...(c.recallSkipRefs??[])].sort()])
+  const key=JSON.stringify([path.resolve(c.repoRoot),!!c.includeLongTerm,!!c.includeShortTerm,!!c.searchPersonalCollection,c.personalCollectionPath??'personal_memories',[...(c.recallSkipRefs??[])].sort()])
   return path.join(c.dataRoot??path.join(c.repoRoot,'.runtime'),'recall-index',sha(version+key)+'.sqlite')
 }
 function files(c){
@@ -31,7 +31,7 @@ function files(c){
   if(c.includeShortTerm)add(m,/^short_term[^/]*\.md$/i,'short_term')
   add(path.join(m,'episodes'),/\.(md|json)$/,'episode')
   add(path.join(c.repoRoot,'memory',"agent's call"),/\.(md|json)$/,'episode',true)
-  if(c.searchPersonalCollection)add(resolveFrom(c.repoRoot,c.personalCollectionPath??'iring_memories'),/\.(md|json)$/,'personal',false,'iring_memories')
+  if(c.searchPersonalCollection)add(resolveFrom(c.repoRoot,c.personalCollectionPath??'personal_memories'),/\.(md|json)$/,'personal',false,'personal_memories')
   return out
 }
 function parse(raw,f,c){
@@ -177,7 +177,7 @@ export class Reader{
       const d=JSON.parse(r.meta);out.push({...d,pk:r.pk,effectiveStatus:d.status==='active'&&r.hidden?'superseded':d.status,...(includeText?{text:r.body}:{})})
       sourceFiles.set(r.pk,{file:r.file,fp:r.fp})
     }
-    // P1-86 Phase 2: exact links and digest spans travel with the document so
+    // exact links and digest spans travel with the document so
     // the fusion layer can group same-source candidates without another query.
     const unique=[...new Set(out.map(d=>d.pk))]
     const links=new Map(),ranges=new Map()

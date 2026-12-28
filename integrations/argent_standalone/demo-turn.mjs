@@ -8,6 +8,10 @@ import {SandboxTurnRuntime} from './turn-runtime.mjs'
 import {createModelAdapter} from './model-adapter.mjs'
 const live=process.argv.includes('--live')
 if(process.argv.slice(2).some(x=>x!=='--live'))throw Error('仅支持 --live')
+if (process.platform === 'win32') {
+  console.error('完整回合示例需要 POSIX 目录权限。请在 Linux 或 WSL 运行 npm run demo，或用 npm run demo:action 演练本地改期。')
+  process.exit(1)
+}
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'argent-demo-'))
 fs.chmodSync(root,0o700)
 fs.writeFileSync(path.join(root,'.argent-host-fixture'),'p164-host-fixture-v1\n',{mode:0o600})

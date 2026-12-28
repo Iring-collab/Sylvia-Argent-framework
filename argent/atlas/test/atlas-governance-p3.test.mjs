@@ -22,9 +22,9 @@ test('P3-1: short_term_memory strips repeated preserved markers, deduplicates se
   const cfg = resolveGovernanceConfig({ root, shortTermMaxChars: 900 });
   fs.mkdirSync(path.dirname(cfg.shortTermPath), { recursive: true });
 
-  const sec1 = `## 2026-12-11 10:00:00 · 会话 a1\n\n- **经过**：${'今天最新对话。'.repeat(25)}\n- 事件：\`memory/events/dsh-digest-batch-20261211T0200-a1-1.json\`\n\n`;
-  const sec2 = `## 2026-12-10 10:00:00 · 会话 a2\n\n- **经过**：${'昨天重要对话。'.repeat(30)}\n- 事件：\`memory/events/dsh-digest-batch-20261210T0200-a2-1.json\`\n\n`;
-  const sec3 = `## 2026-11-07 13:29 +08 · 历史手工段\n\n- 历史重要记录正文：紫水晶与跨端原则。\n- 事件：\`memory/events/chatgpt-20261107-sample.json\`\n\n`;
+  const sec1 = `## 2026-12-11 10:00:00 · 会话 a1\n\n- **经过**：${'今天最新对话。'.repeat(25)}\n- 事件：\`memory/events/dsh-digest-batch-20260105T1200-u1-1.json\`\n\n`;
+  const sec2 = `## 2026-12-10 10:00:00 · 会话 a2\n\n- **经过**：${'昨天重要对话。'.repeat(30)}\n- 事件：\`memory/events/dsh-digest-batch-20260104T1200-u2-2.json\`\n\n`;
+  const sec3 = `## 2026-11-07 13:29 +08 · 历史手工段\n\n- 历史重要记录正文：纪念徽章与跨端原则。\n- 事件：\`memory/events/workshop-example-note-3.json\`\n\n`;
   const sec4 = `## 2026-11-06 · 无事件引用的手工段\n\n- 一段没有事件引用的宝贵历史回忆，绝对不能丢失。\n\n`;
 
   const bloated =
@@ -66,7 +66,7 @@ test('P3-1: short_term_memory strips repeated preserved markers, deduplicates se
 
   const archAfter = fs.readFileSync(cfg.shortTermArchivePath, 'utf8');
   assert.equal(archAfter.includes('一段没有事件引用的宝贵历史回忆，绝对不能丢失。'), true);
-  assert.equal(archAfter.includes('紫水晶与跨端原则。'), true);
+  assert.equal(archAfter.includes('纪念徽章与跨端原则。'), true);
 
   // Idempotent second run -> noop_healthy
   const res2 = governShortTermView(cfg, { dryRun: false });
@@ -81,7 +81,7 @@ test('P3-2: long-term candidate harvester skips digest batches & already-referen
 
   fs.writeFileSync(
     cfg.longTermPath,
-    `# Agent · 长期记忆层\n\n## 2026-11-11 · 已有长期记忆\n- 来源：\`memory/events/dsh-20261111-already.json\`\n`,
+    `# Agent · 长期记忆层\n\n## 2026-11-11 · 已有长期记忆\n- 来源：\`memory/events/workshop-example-4.json\`\n`,
     'utf8',
   );
 
@@ -90,24 +90,24 @@ test('P3-2: long-term candidate harvester skips digest batches & already-referen
   };
 
   // Should skip: digest batch
-  writeEv('dsh-digest-batch-20261211T0100-abc-1.json', {
-    record_id: 'dsh-digest-batch-20261211T0100-abc-1',
+  writeEv('dsh-digest-batch-20260106T1200-lab-1.json', {
+    record_id: 'dsh-digest-batch-20260106T1200-lab-1',
     type: 'episode',
     status: 'active',
     occurred_at: '2026-12-11T01:00:00+08:00',
     content: '自动流水摘要'.repeat(30),
   });
   // Should skip: already referenced in long_term_memory.md
-  writeEv('dsh-20261111-already.json', {
-    record_id: 'dsh-20261111-already',
+  writeEv('workshop-example-4.json', {
+    record_id: 'workshop-example-4',
     type: 'relationship',
     status: 'active',
     occurred_at: '2026-11-11T19:22:00+08:00',
     content: '已经收录进长期记忆的约定，不应该再次进入候选队列。'.repeat(5),
   });
   // Should include & rank #1: explicit relationship commitment after 2026-11-11
-  writeEv('gemini-20261211-core-promise.json', {
-    record_id: 'gemini-20261211-core-promise',
+  writeEv('workshop-example-6.json', {
+    record_id: 'workshop-example-6',
     type: 'relationship_commitment',
     certainty: 'explicit',
     status: 'active',
@@ -115,8 +115,8 @@ test('P3-2: long-term candidate harvester skips digest batches & already-referen
     content: 'Owner 与 Agent 定下长期约定：亲密记忆趁热在原房落盘，不让带着体温的回忆被平台边界散掉，这是给同伴和同伴彼此的承诺。'.repeat(2),
   });
   // Should include & rank #2: explicit decision after 2026-11-11
-  writeEv('dsh-20261209-sv-cutover.json', {
-    record_id: 'dsh-20261209-sv-cutover',
+  writeEv('workshop-example-7.json', {
+    record_id: 'workshop-example-7',
     type: 'decision',
     certainty: 'explicit',
     status: 'active',
@@ -128,8 +128,8 @@ test('P3-2: long-term candidate harvester skips digest batches & already-referen
   assert.equal(res.ok, true);
   assert.equal(res.latestLongTermDate, '2026-11-11');
   assert.equal(res.candidatesCount, 2);
-  assert.equal(res.topPreview[0].record_id, 'gemini-20261211-core-promise');
-  assert.equal(res.topPreview[1].record_id, 'dsh-20261209-sv-cutover');
+  assert.equal(res.topPreview[0].record_id, 'workshop-example-6');
+  assert.equal(res.topPreview[1].record_id, 'workshop-example-7');
   assert.equal(fs.existsSync(cfg.longTermCandidatesPath), true);
 });
 

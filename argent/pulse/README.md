@@ -1,11 +1,23 @@
-# PULSE · 脉搏（十模块时序观测与受控自愈）
+# PULSE · 脉搏
 
-负责十模块统一健康探针、SQLite WAL 时序指标与审计账本、5 态迟滞信号引擎、流式单轮停滞检测（StallGuard）、外部 ACP 子进程真假活巡检，以及 L0 脱敏取证与 L1 窄白名单自动微修闭环。
+PULSE 收集运行信号，把异常、恢复和观测依据留给宿主。观察到异常与获得修复权限是两个步骤。
+
+## 如何读快照
+
+`subsystems` 包含内置采集器实际返回的记录。`probeCoverage` 比较 [注册表](../registry.json) 与[探针定义](core/config.mjs)。配置数量不表示所有采集都成功。
+
+```json
+{"declared":11,"configured":10,"unobserved":["INCARNATION"],"undeclared":[]}
+```
+
+没有有效清单时覆盖信息为 `null`。`memory.coverage.events` 的 `available` 仅表明能看到事件目录。要确认具体记录仍需核对来源与修订。
+
+[人格版本解析器](../polaris/adapters/node-fs/governance-paths.mjs) 使用实例 `AGENTS.md` 中唯一的 `Persona` 显式声明。示例代码块、历史版本提及和模板清单均不作为当前版本。文件存在与宿主实际加载分别报告。通过 `retiredEndpoints` 显式列出退役端点，默认保持为空。
 
 ## 目录入口
 
-- `core/config.mjs`、`core/host-probes.mjs`、`core/telemetry-store.mjs`、`core/collectors.mjs`、`core/collector-cli.mjs`：十模块统一状态归一化、主机资源/服务探针与内置 `node:sqlite` 时序审计存储。
-- `core/signal-engine.mjs`：带冷启动基线禁火保护（防止历史样本不足误报慢漂移）的 5 态迟滞告警状态机。
-- `core/l0-diagnostician.mjs` & `core/l1-remediator.mjs`：L0 自动日志脱敏取证；L1 严格限制在 5 项安全维护动作白名单内，内置核心服务硬禁名单、全局互斥、小时频控、连续失败熔断升 L2 提案及 T+1h/24h 变更锚点回验。
-- `core/acp-watchdog.mjs`：外部 ACP 代理后端在途任务零 I/O 假死与游离孤儿进程巡检器。
-- `core/stallguard.mjs` & `core/status_probe.py`：同轮工具死循环/机械重复流式检测器与记忆索引有效水位纯函数诊断。
+- [采集](core/collectors.mjs) 与 [主机探针](core/host-probes.mjs) 处理原始观测，[时序库](core/telemetry-store.mjs) 使用 Node 内置 SQLite。
+- [信号引擎](core/signal-engine.mjs)、[诊断](core/l0-diagnostician.mjs) 与 [ACP 巡检](core/acp-watchdog.mjs) 供接入方按需组合。
+- [StallGuard](core/stallguard.mjs) 与 [L1 修复器](core/l1-remediator.mjs) 保留旧导入路径，逻辑归属分别为 SILVERLINE 和 INCARNATION。执行真实修复前由宿主落实授权、范围与回读。
+
+[采集器测试](test/pulse-phase1.test.mjs) 使用临时目录演示运行和覆盖检查。

@@ -89,7 +89,7 @@ function isQuietHoursCst(nowMs, cfg) {
 }
 
 /**
- * Machine-readable human operation cooldown check (AGY #4):
+ * Machine-readable human operation cooldown check:
  * Checks maintenance.lock, human-op-stamp.json, or recent backup directory creation within 30m.
  */
 export function checkHumanCooldown(dataDir, nowMs, cooldownMin = 30) {
@@ -409,7 +409,7 @@ async function executeApprovedAction({ action, signal, root, dataDir, svDataDir,
       const row = db.prepare('PRAGMA wal_checkpoint(PASSIVE);').get();
       const busy = Number(row?.busy ?? 0);
       if (busy > 0) {
-        // AGY #3: busy > 0 -> skipped, do NOT burn circuit breaker quota
+        // busy > 0 -> skipped, do NOT burn circuit breaker quota
         return { outcome: 'skipped', detail: `wal_checkpoint_passive_busy (busy=${busy}, log=${row?.log}, checkpointed=${row?.checkpointed})` };
       }
       return { outcome: 'executed', detail: `wal_checkpoint(PASSIVE) ok (log=${row?.log}, checkpointed=${row?.checkpointed})` };

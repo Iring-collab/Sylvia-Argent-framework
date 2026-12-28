@@ -24,8 +24,8 @@ test('LTM-1: anchor block & sacred/pinned sections are strictly immune from reti
 
   const content =
     `# Agent · 长期记忆层\n\n` +
-    `${ANCHOR_START_MARKER}\n### 常驻核心锚点\n- 生日 10-27 与 12-05，紫水晶项链，三个愿望。\n${ANCHOR_END_MARKER}\n\n` +
-    `## 2026-11-05 · 我们的第一次\n<!-- ATLAS_RETIRE_AFTER: 2026-01-01 -->\n- 哪怕被人误加了退场标记，核心情感段落也绝不允许自动退场。\n\n` +
+    `${ANCHOR_START_MARKER}\n### 常驻核心锚点\n- 生日 10-27 与 12-05，纪念徽章项链，项目纪念日。\n${ANCHOR_END_MARKER}\n\n` +
+    `## 2026-11-05 · 首次相遇\n<!-- ATLAS_RETIRE_AFTER: 2026-01-01 -->\n- 哪怕被人误加了退场标记，核心情感段落也绝不允许自动退场。\n\n` +
     `## 2026-11-09 · 固定规矩\n<!-- ATLAS_PINNED -->\n<!-- ATLAS_RETIRE_AFTER: 2026-01-01 -->\n- 带 PINNED 标记也绝不自动退场。\n\n` +
     `## 2026-10-27 · 临时阶段性旧配置\n<!-- ATLAS_RETIRE_AFTER: 2026-12-01 -->\n- 这是一段显式标明已过期可归档的旧工程配置说明，不含豁免词。\n`;
 
@@ -39,7 +39,7 @@ test('LTM-1: anchor block & sacred/pinned sections are strictly immune from reti
   assert.equal(res.exemptSectionCount, 2);
 
   const liveAfter = fs.readFileSync(cfg.longTermPath, 'utf8');
-  assert.equal(liveAfter.includes('我们的第一次'), true);
+  assert.equal(liveAfter.includes('首次相遇'), true);
   assert.equal(liveAfter.includes('固定规矩'), true);
   assert.equal(liveAfter.includes('临时阶段性旧配置'), false);
 

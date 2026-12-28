@@ -3,7 +3,7 @@
  * + Semantic Hot-Thread Guardrails (Batch 3, v0.4.0).
  *
  * Target location: repo/argent/morph/core/affect-continuity-v3.mjs
- * Design principles (P1-85):
+ * Design principles:
  *  - Zero third-party dependencies, zero IO, zero LLM calls.
  *  - ZERO emotion-keyword regex guessing: semantic judgment belongs to the LLM (piggybacking on the
  *    existing Digest model call or live conversation tool); this module enforces deterministic hard guardrails.
@@ -311,7 +311,7 @@ export function formatRelationalTextureBlock(doc, { audience = 'private', maxCha
  * (e.g., inspecting `principal=operator` in Relay SQLite) with zero personal/emotional cues.
  */
 const TECH_QUERY_RE = /\b(?:relay|sqlite|principal|systemd|uvicorn|git|commit|sha256|mcp|socket|fts5|schema|token|pid|port|sql|worktree)\b|(?:数据库|表结构|自动结清|回执处理逻辑|代码漏洞|端口|进程|单测)/i;
-const PERSONAL_CUE_RE = /(?:同伴|同伴|笨龙|喜欢|偏爱|想你|委屈|生气|开心|感觉|心情|私房话|纪念|紫水晶|项链|搬家|累|抱抱|亲)/;
+const PERSONAL_CUE_RE = /(?:同伴|同伴|笨龙|喜欢|偏爱|想你|委屈|生气|开心|感觉|心情|私房话|纪念|纪念徽章|项链|搬家|累|抱抱|亲)/;
 
 export function shouldSuppressPastChatForTechQuery(query) {
   const q = String(query || '').trim();
@@ -561,7 +561,7 @@ export function getQualifyingPrivateDigestEnds(items = []) {
  * Appended ONLY when `getQualifyingPrivateDigestEnds(items).qualifying === true`.
  */
 export const DIGEST_HOT_THREAD_GUIDANCE = [
-  '【跨端心头余温提取规则（P1-85，仅针对私聊片段，宁缺毋滥）】',
+  '【跨端心头余温提取规则（仅针对私聊片段，宁缺毋滥）】',
   '1. 绝大多数纯技术排障、工具操作或无延续性的闲聊，hot_threads 必须为空数组 []，绝不硬凑。',
   '2. 仅当私聊中确实存在跨轮/跨端仍值得接住的真实情感余波或未决共同事项时，才提取 1–2 条：',
   '   - kind 仅限五选一：lingering_care（对他现实疲惫/处境的真实牵挂）、post_repair_warmth（别扭说开后的暖意松弛）、shared_resonance（共鸣/亲近/开心）、unsettled_friction（尚未消解的委屈或别扭）、open_shared_topic（待双方共同拍板/兑现的约定）。',
