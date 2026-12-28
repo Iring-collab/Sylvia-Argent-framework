@@ -1,0 +1,31 @@
+{
+  "presets": [
+    {
+      "id": "daily",
+      "name": "Daily Full",
+      "description": "Start all enabled core, bridge, ai-heavy, and backup services",
+      "start_groups": ["core", "bridge", "ai-heavy", "backup"],
+      "stop_groups": [],
+      "start_services": [],
+      "stop_services": []
+    },
+    {
+      "id": "gaming",
+      "name": "Gaming Low-Load",
+      "description": "Keep core and bridge alive; stop ai-heavy services to free VRAM/RAM",
+      "start_groups": ["core", "bridge"],
+      "stop_groups": ["ai-heavy"],
+      "start_services": [],
+      "stop_services": []
+    },
+    {
+      "id": "minimal",
+      "name": "Minimal Core",
+      "description": "Keep only core services running",
+      "start_groups": ["core"],
+      "stop_groups": ["bridge", "ai-heavy", "backup"],
+      "start_services": [],
+      "stop_services": []
+    }
+  ]
+}

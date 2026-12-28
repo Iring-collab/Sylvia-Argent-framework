@@ -535,6 +535,41 @@
         "argent/volition/extensions/always-on-intent/sensors-cloud/argent_volition_bridge.mjs",
         "argent/volition/extensions/always-on-intent/ui/panel.html"
       ]
+    },
+    {
+      "id": "beacon-local-supervisor",
+      "module": "BEACON",
+      "co_modules": [
+        "PULSE",
+        "AEGIS"
+      ],
+      "name": "BEACON 本地服务托管器（零黑框可拓展 CLI/守护总控）",
+      "role": "原生零控制台 WinExe 托盘总控、Win32 CREATE_SUSPENDED 原子 Job Object 整树回收、services.d/<id>.json 声明式热拓展与乐观锁版本编辑、单飞 on_demand TCP 代理唤醒与空闲卸载、定时调度、场景预设、零 Cookie 内存会话控制台及 ctl.mjs 客户端",
+      "core_paths": [
+        "argent/beacon/local-supervisor/README.md",
+        "argent/beacon/local-supervisor/build.ps1",
+        "argent/beacon/local-supervisor/ctl.mjs",
+        "argent/beacon/local-supervisor/schema/service.schema.json",
+        "argent/beacon/local-supervisor/ui/dashboard.html",
+        "argent/beacon/local-supervisor/ui/dashboard.js",
+        "argent/beacon/local-supervisor/src/Program.cs",
+        "argent/beacon/local-supervisor/src/Models.cs",
+        "argent/beacon/local-supervisor/src/JsonUtil.cs",
+        "argent/beacon/local-supervisor/src/NativeWin32.cs",
+        "argent/beacon/local-supervisor/src/LogStore.cs",
+        "argent/beacon/local-supervisor/src/OnDemandProxy.cs",
+        "argent/beacon/local-supervisor/src/ServiceSupervisor.cs",
+        "argent/beacon/local-supervisor/src/ControlServer.cs",
+        "argent/beacon/local-supervisor/src/TrayHost.cs",
+        "argent/beacon/local-supervisor/test/supervisor.test.mjs"
+      ],
+      "adapter_paths": [
+        "argent/beacon/local-supervisor/examples/presets.json",
+        "argent/beacon/local-supervisor/examples/services.d/demo-always.json",
+        "argent/beacon/local-supervisor/examples/services.d/demo-ondemand.json",
+        "argent/beacon/local-supervisor/examples/services.d/demo-scheduled.json"
+      ],
+      "status": "active"
     }
   ]
 }

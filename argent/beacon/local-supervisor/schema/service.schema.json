@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://argent.local/schemas/beacon-local-service.schema.json",
+  "title": "ARGENT BEACON Local Service Manifest",
+  "type": "object",
+  "required": ["id", "command"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Unique service slug matching filename <id>.json (reserved Windows device names rejected)"
+    },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "group": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+      "default": "core"
+    },
+    "enabled": { "type": "boolean", "default": true },
+    "mode": {
+      "type": "string",
+      "enum": ["always", "on_demand", "scheduled", "manual"],
+      "default": "always"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Resolved .exe/.com binary path or executable name on PATH (no direct .bat/.vbs/.ps1)"
+    },
+    "args": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    },
+    "cwd": { "type": "string", "default": "" },
+    "env": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "default": {}
+    },
+    "port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 0 },
+    "upstream_port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 0 },
+    "health_url": { "type": "string" },
+    "stop_url": { "type": "string" },
+    "health_interval_sec": { "type": "integer", "minimum": 3, "default": 15 },
+    "idle_stop_min": { "type": "integer", "minimum": 1, "default": 30 },
+    "idle_stop_sec": { "type": "integer", "minimum": 0, "default": 0 },
+    "schedule_interval_sec": { "type": "integer", "minimum": 5, "default": 300 },
+    "restart_policy": {
+      "type": "string",
+      "enum": ["always", "on_failure", "never"],
+      "default": "on_failure"
+    },
+    "max_restarts": { "type": "integer", "minimum": 0, "default": 5 },
+    "restart_window_sec": { "type": "integer", "minimum": 10, "default": 300 },
+    "startup_timeout_sec": { "type": "integer", "minimum": 3, "default": 25 },
+    "adopt_existing": { "type": "boolean", "default": false },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    }
+  }
+}
