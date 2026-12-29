@@ -10,6 +10,8 @@ ARGENT 把人格规则、带来源的记忆和任务进度放在你控制的数�
 
 [上手指南](docs/GETTING_STARTED.md) · [四层架构](docs/ARCHITECTURE.md) · [宿主接入](docs/HOST_INTEGRATION.md) · [v0.6.0 更新与迁移](docs/RELEASE_SCOPE.md)
 
+**想直接用？** [下载 Silverveil 个人版（Windows x64）](https://github.com/Iring-collab/Silverveil/releases/tag/v0.3.1)，解压后双击就能试着改一次约定。没有模型也能查原话。已经有自己的聊天窗口？看[这个应用怎样接入 ARGENT](docs/SILVERVEIL.md)，或者直接跑下面的示例。
+
 ## 一分钟试试
 
 装有 Git 和 Node.js 22.13+ 就能运行。下载后无需联网、安装 npm 依赖或配置模型密钥。

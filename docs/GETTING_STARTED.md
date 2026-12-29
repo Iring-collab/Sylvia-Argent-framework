@@ -1,5 +1,7 @@
 # 从零开始：建立自己的持续 AI 人格
 
+想先在图形界面里试试？[Silverveil 个人版](https://github.com/Iring-collab/Silverveil/releases/tag/v0.3.1) 自带所需的 ARGENT 代码。Windows x64 用户直接下载程序包，解压后双击 `Silverveil.exe` 即可。无需另建实例。了解[它用了哪些模块](SILVERVEIL.md)。
+
 如果只是想让自己的 AI 在换会话后仍能接续之前的决定，只需先接入与记忆有关的部分。完整建设路线见 [构筑手册](CONSTRUCTION_MANUAL.md)，按需求选择模块见 [应用场景](USE_CASES.md)。先建立规则和记忆数据根，再逐步接入检索、模型、同步与协作。
 
 ## 第一步：理解最小实例
